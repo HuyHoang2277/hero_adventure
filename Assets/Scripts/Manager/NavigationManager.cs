@@ -124,17 +124,17 @@ public class NavigationManager : MonoBehaviour
             RectTransform badgeRt = MetaUIHelper.CreateFramedCard(
                 tab.tabButton.transform,
                 "RedDotBadge",
-                new Color(0.84f, 0.16f, 0.14f, 1f),
+                new Color(0.86f, 0.16f, 0.14f, 1f),
                 new Color(0.98f, 0.84f, 0.42f, 1f),
                 2f);
             badgeRt.anchorMin = new Vector2(1f, 1f);
             badgeRt.anchorMax = new Vector2(1f, 1f);
-            badgeRt.pivot = new Vector2(1f, 1f);
-            badgeRt.sizeDelta = new Vector2(28f, 28f);
-            badgeRt.anchoredPosition = new Vector2(-8f, -8f);
+            badgeRt.pivot = new Vector2(0.5f, 0.5f);
+            badgeRt.sizeDelta = new Vector2(26f, 26f);
+            badgeRt.anchoredPosition = new Vector2(-4f, -4f);
 
             Transform fill = badgeRt.Find("Fill");
-            var bangTxt = MetaUIHelper.CreateText(fill != null ? fill : badgeRt, "Bang", "!", 20f, Color.white, TMPro.TextAlignmentOptions.Center, TMPro.FontStyles.Bold);
+            var bangTxt = MetaUIHelper.CreateText(fill != null ? fill : badgeRt, "Bang", "!", 19f, Color.white, TMPro.TextAlignmentOptions.Center, TMPro.FontStyles.Bold);
             bangTxt.raycastTarget = false;
 
             badgeRt.gameObject.SetActive(false);
@@ -167,22 +167,42 @@ public class NavigationManager : MonoBehaviour
 
         switch (tab.tabType)
         {
+            case MenuTab.Battle:
+                HideBattleTabPlayerModel(tab.tabPanel);
+                break;
             case MenuTab.Shop:
-                shopController = tab.tabPanel.GetComponent<ShopTabController>() ?? tab.tabPanel.AddComponent<ShopTabController>();
+                shopController = tab.tabPanel.GetComponent<ShopTabController>();
+                if (shopController == null) shopController = tab.tabPanel.AddComponent<ShopTabController>();
                 shopController.Initialize();
                 break;
             case MenuTab.Equipment:
-                equipmentController = tab.tabPanel.GetComponent<EquipmentTabController>() ?? tab.tabPanel.AddComponent<EquipmentTabController>();
+                equipmentController = tab.tabPanel.GetComponent<EquipmentTabController>();
+                if (equipmentController == null) equipmentController = tab.tabPanel.AddComponent<EquipmentTabController>();
                 equipmentController.Initialize();
                 break;
             case MenuTab.Talent:
-                talentController = tab.tabPanel.GetComponent<TalentTabController>() ?? tab.tabPanel.AddComponent<TalentTabController>();
+                talentController = tab.tabPanel.GetComponent<TalentTabController>();
+                if (talentController == null) talentController = tab.tabPanel.AddComponent<TalentTabController>();
                 talentController.Initialize();
                 break;
             case MenuTab.Reward:
-                rewardController = tab.tabPanel.GetComponent<RewardTabController>() ?? tab.tabPanel.AddComponent<RewardTabController>();
+                rewardController = tab.tabPanel.GetComponent<RewardTabController>();
+                if (rewardController == null) rewardController = tab.tabPanel.AddComponent<RewardTabController>();
                 rewardController.Initialize();
                 break;
+        }
+    }
+
+    private static void HideBattleTabPlayerModel(GameObject battleTabPanel)
+    {
+        if (battleTabPanel == null) return;
+        Transform[] children = battleTabPanel.GetComponentsInChildren<Transform>(true);
+        for (int i = 0; i < children.Length; i++)
+        {
+            if (children[i] != null && children[i].name == "PlayerModel")
+            {
+                children[i].gameObject.SetActive(false);
+            }
         }
     }
 

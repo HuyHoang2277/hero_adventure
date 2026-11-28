@@ -60,6 +60,14 @@ public class GridInput : MonoBehaviour
             Gem hitGem = GetGemAtPosition(pointerWorldPos);
             if (hitGem != null)
             {
+                if (hitGem.IsLocked)
+                {
+                    hitGem.PlayLockedFeedback();
+                    AudioManager.Instance?.PlaySoundButtonClick();
+                    DeselectCurrent();
+                    return;
+                }
+
                 if (selectedGem == null)
                 {
                     SelectGem(hitGem, pointerWorldPos);

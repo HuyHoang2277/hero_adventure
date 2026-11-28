@@ -1,6 +1,5 @@
 ﻿namespace Ilumisoft.Connect.Core
 {
-    using Ilumisoft.Connect.Core.Extensions;
     using UnityEngine;
 
     /// <summary>
@@ -32,7 +31,7 @@
             this.Camera.ResetAspect();
 
             //Get the current values of the camera
-            float cameraWidth = Camera.GetWidth();
+            float cameraWidth = (Camera.orthographicSize * 2f) * Camera.aspect;
 
             //Is the available width smaller than expected? Apply a letterbox
             if (cameraWidth < minWidth)

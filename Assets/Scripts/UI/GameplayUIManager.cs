@@ -14,7 +14,9 @@ public enum FloatingPopupType
     Shield = 3,
     Dodge = 4,
     Blocked = 5,
-    Buff = 6
+    Buff = 6,
+    Mana = 7,
+    Skill = 8
 }
 
 public struct DamagePopupData
@@ -39,6 +41,7 @@ public class GameplayUIManager : MonoBehaviour
     [Header("Player Bars (Optional)")]
     [SerializeField] private UnityEngine.UI.Image playerHpFill;
     [SerializeField] private UnityEngine.UI.Image playerShieldFill;
+    [SerializeField] private UnityEngine.UI.Image playerPortraitImage;
 
     [Header("Speed & Event Banner (Optional)")]
     [SerializeField] private UnityEngine.UI.Button speedToggleButton;
@@ -50,7 +53,6 @@ public class GameplayUIManager : MonoBehaviour
 
     public TMP_FontAsset DefaultFont => hpText != null ? hpText.font : TMP_Settings.defaultFontAsset;
 
-    private Enemy currentShownEnemy;
     private Coroutine notificationBannerCoroutine;
     private ObjectPool<GameObject> popupPool;
     private readonly List<GameObject> activePopups = new List<GameObject>();
@@ -63,9 +65,14 @@ public class GameplayUIManager : MonoBehaviour
     private Tween targetPromptPulseTween;
     private UnityEngine.UI.Button quickGuideButton;
     private GameObject quickGuideModalObj;
+    private UnityEngine.UI.Button skillStanceButton;
+    private UnityEngine.UI.Image skillStanceBg;
+    private TextMeshProUGUI skillStanceLabel;
 
     private static readonly Color SpeedNormalBgColor = new Color(0.18f, 0.22f, 0.30f, 0.94f);
     private static readonly Color SpeedFastBgColor = new Color(0.92f, 0.56f, 0.08f, 0.96f);
+    private static readonly Color StanceAegisBgColor = new Color(0.14f, 0.42f, 0.78f, 0.96f);
+    private static readonly Color StanceAoeBgColor = new Color(0.80f, 0.32f, 0.14f, 0.96f);
 
 
     [Header("Turn & Round UI")]
@@ -116,7 +123,6 @@ public class GameplayUIManager : MonoBehaviour
 
     public void Init()
     {
-        currentShownEnemy = null;
         if (enemyInfoPanel != null) enemyInfoPanel.SetActive(false);
         if (damagePopupObj != null) damagePopupObj.SetActive(false);
         if (victoryUI != null) victoryUI.Hide();
@@ -132,8 +138,10 @@ public class GameplayUIManager : MonoBehaviour
 
         EnsureSpeedToggleButton();
         EnsureQuickGuideButton();
+        EnsureSkillStanceButton();
         EnsureNotificationBanner();
         EnsureTurnPhaseStatusWidget();
+        ConfigureBattleStatBarLayout();
         EnsureTargetSelectionPrompt();
         HideTargetSelectionPrompt();
         CloseQuickGuideModal();
@@ -150,8 +158,15 @@ public class GameplayUIManager : MonoBehaviour
             quickGuideButton.onClick.AddListener(ToggleQuickGuideModal);
         }
 
+        if (skillStanceButton != null)
+        {
+            skillStanceButton.onClick.RemoveListener(OnSkillStanceToggleClicked);
+            skillStanceButton.onClick.AddListener(OnSkillStanceToggleClicked);
+        }
+
         float speed = BattleManager.Instance != null ? BattleManager.Instance.CurrentBattleSpeed : 1f;
         UpdateSpeedButtonUI(speed);
+        UpdateSkillStanceUI(BattleManager.Instance != null ? BattleManager.Instance.CurrentSkillStance : HeroSkillStance.AegisSingle);
 
         if (notificationBannerGroup != null)
         {
@@ -168,8 +183,6 @@ public class GameplayUIManager : MonoBehaviour
 
     public void CleanupUI()
     {
-        currentShownEnemy = null;
-
         if (_gameOverCoroutine != null)
         {
             StopCoroutine(_gameOverCoroutine);
@@ -207,6 +220,7 @@ public class GameplayUIManager : MonoBehaviour
         if (pauseButton != null) pauseButton.onClick.RemoveAllListeners();
         if (speedToggleButton != null) speedToggleButton.onClick.RemoveAllListeners();
         if (quickGuideButton != null) quickGuideButton.onClick.RemoveAllListeners();
+        if (skillStanceButton != null) skillStanceButton.onClick.RemoveAllListeners();
         if (notificationBannerGroup != null) notificationBannerGroup.DOKill();
         if (targetPromptPulseTween != null) targetPromptPulseTween.Kill();
         if (playerHpFill != null) playerHpFill.DOKill();
@@ -223,6 +237,77 @@ public class GameplayUIManager : MonoBehaviour
     {
         AudioManager.Instance?.PlaySoundButtonClick();
         BattleManager.Instance?.ToggleBattleSpeed();
+    }
+
+    private void OnSkillStanceToggleClicked()
+    {
+        AudioManager.Instance?.PlaySoundButtonClick();
+        BattleManager.Instance?.ToggleSkillStance();
+    }
+
+    public void UpdateSkillStanceUI(HeroSkillStance stance)
+    {
+        bool isAoe = stance == HeroSkillStance.WhirlwindAoe;
+        if (skillStanceLabel != null)
+        {
+            skillStanceLabel.text = isAoe ? "ULT: AOE" : "ULT: AEGIS";
+        }
+        if (skillStanceBg != null)
+        {
+            skillStanceBg.color = isAoe ? StanceAoeBgColor : StanceAegisBgColor;
+        }
+    }
+
+    private void EnsureSkillStanceButton()
+    {
+        if (skillStanceButton != null || pauseButton == null || pauseButton.transform.parent == null) return;
+
+        Transform topBarParent = pauseButton.transform.parent;
+        Transform existing = topBarParent.Find("SkillStanceButton");
+        if (existing != null) Destroy(existing.gameObject);
+
+        RectTransform pauseRect = pauseButton.GetComponent<RectTransform>();
+        float pauseWidth = pauseRect != null && pauseRect.rect.width > 10f ? pauseRect.rect.width : 76f;
+        float pauseHeight = pauseRect != null && pauseRect.rect.height > 10f ? pauseRect.rect.height : 74f;
+        float rightEdgePadding = pauseRect != null ? Mathf.Abs(pauseRect.anchoredPosition.x) : 18f;
+        if (rightEdgePadding < 10f) rightEdgePadding = 18f;
+
+        // Đặt gọn bên trái nút '?' (Guide) — chừa khoảng cách thoáng cho RoundText bên trái
+        float rightOffset = rightEdgePadding + pauseWidth + 12f + 84f + 10f + 74f + 10f;
+
+        RectTransform cardRt = MetaUIHelper.CreateFramedCard(
+            topBarParent,
+            "SkillStanceButton",
+            StanceAegisBgColor,
+            new Color(0.84f, 0.66f, 0.30f, 0.96f),
+            3f);
+        cardRt.anchorMin = new Vector2(1f, 0.5f);
+        cardRt.anchorMax = new Vector2(1f, 0.5f);
+        cardRt.pivot = new Vector2(1f, 0.5f);
+        cardRt.sizeDelta = new Vector2(174f, pauseHeight);
+        cardRt.anchoredPosition = new Vector2(-rightOffset, 0f);
+
+        UnityEngine.UI.Image borderImg = cardRt.GetComponent<UnityEngine.UI.Image>();
+        if (borderImg != null) borderImg.raycastTarget = true;
+
+        Transform fill = cardRt.Find("Fill");
+        skillStanceBg = fill != null ? fill.GetComponent<UnityEngine.UI.Image>() : borderImg;
+
+        skillStanceButton = cardRt.gameObject.AddComponent<UnityEngine.UI.Button>();
+        skillStanceButton.targetGraphic = skillStanceBg;
+
+        skillStanceLabel = MetaUIHelper.CreateText(
+            fill != null ? fill : cardRt,
+            "Label",
+            "ULT: AEGIS",
+            22f,
+            Color.white,
+            TextAlignmentOptions.Center,
+            FontStyles.Bold);
+        skillStanceLabel.enableAutoSizing = true;
+        skillStanceLabel.fontSizeMin = 14f;
+        skillStanceLabel.fontSizeMax = 22f;
+        skillStanceLabel.enableWordWrapping = false;
     }
 
     public void UpdateSpeedButtonUI(float speed)
@@ -456,8 +541,8 @@ public class GameplayUIManager : MonoBehaviour
                 turnPhaseTitleText.text = "TURN PHASE";
                 turnPhaseTitleText.color = new Color(0.84f, 0.78f, 0.66f, 0.92f);
                 turnPhaseTitleText.enableAutoSizing = true;
-                turnPhaseTitleText.fontSizeMin = 14f;
-                turnPhaseTitleText.fontSizeMax = 22f;
+                turnPhaseTitleText.fontSizeMin = 16f;
+                turnPhaseTitleText.fontSizeMax = 24f;
                 break;
             }
         }
@@ -477,8 +562,8 @@ public class GameplayUIManager : MonoBehaviour
         GameObject stateObj = new GameObject("TurnPhaseStateText");
         stateObj.transform.SetParent(characterTurnRoot, false);
         RectTransform rt = stateObj.AddComponent<RectTransform>();
-        rt.anchorMin = new Vector2(0f, 0.05f);
-        rt.anchorMax = new Vector2(1f, 0.62f);
+        rt.anchorMin = new Vector2(0f, 0.06f);
+        rt.anchorMax = new Vector2(1f, 0.64f);
         rt.offsetMin = new Vector2(6f, 0f);
         rt.offsetMax = new Vector2(-6f, 0f);
 
@@ -488,8 +573,8 @@ public class GameplayUIManager : MonoBehaviour
         turnPhaseStateText.alignment = TextAlignmentOptions.Center;
         turnPhaseStateText.fontStyle = FontStyles.Bold;
         turnPhaseStateText.enableAutoSizing = true;
-        turnPhaseStateText.fontSizeMin = 15f;
-        turnPhaseStateText.fontSizeMax = 26f;
+        turnPhaseStateText.fontSizeMin = 18f;
+        turnPhaseStateText.fontSizeMax = 30f;
         turnPhaseStateText.color = new Color(0.96f, 0.84f, 0.42f, 1f);
         turnPhaseStateText.raycastTarget = false;
     }
@@ -836,9 +921,9 @@ public class GameplayUIManager : MonoBehaviour
 
         BuildVisualGemCard(gemGridObj.transform, gemSprites, GemType.Damage, "SWORD GEM", new Color(1f, 0.45f, 0.45f, 1f), "Strike enemy for direct DMG.\n2+ groups trigger Cleave!");
         BuildVisualGemCard(gemGridObj.transform, gemSprites, GemType.Health, "HEART GEM", new Color(0.35f, 0.92f, 0.55f, 1f), "Restore HP instantly\n(scales with Max HP).");
-        BuildVisualGemCard(gemGridObj.transform, gemSprites, GemType.Shield, "SHIELD GEM", new Color(0.45f, 0.82f, 1f, 1f), "Gain Shield armor to\nblock incoming hits.");
-        BuildVisualGemCard(gemGridObj.transform, gemSprites, GemType.CritRate, "STAR GEM", new Color(1f, 0.86f, 0.32f, 1f), "+Crit Rate for 4 turns.\nOverflow -> Bonus DMG!");
-        BuildVisualGemCard(gemGridObj.transform, gemSprites, GemType.CritDamage, "BOLT GEM", new Color(1f, 0.58f, 0.24f, 1f), "+Crit DMG for 4 turns.\nOverflow -> Bonus DMG!");
+        BuildVisualGemCard(gemGridObj.transform, gemSprites, GemType.Shield, "SHIELD GEM", new Color(0.82f, 0.86f, 0.90f, 1f), "Gain Shield armor to\nblock incoming hits.");
+        BuildVisualGemCard(gemGridObj.transform, gemSprites, GemType.CritRate, "STAR GEM", new Color(1f, 0.86f, 0.32f, 1f), "+5% Crit & +8% Crit DMG (4t).\nOverflow -> Bonus DMG!");
+        BuildVisualGemCard(gemGridObj.transform, gemSprites, GemType.Mana, "MANA GEM", new Color(0.32f, 0.76f, 1f, 1f), "+35 MP! At 100 MP casts Aegis\n(2.2x) or Whirlwind AOE (toggle).");
         BuildVisualGemCard(gemGridObj.transform, gemSprites, GemType.Dodge, "WING GEM", new Color(0.84f, 0.58f, 1f, 1f), "+Dodge chance (4 turns).\nOverflow -> Bonus Shield!");
 
         // SECTION 2 TITLE: VISUAL COMBO FORMATIONS (Pokiwar 4-in-row / 5-cross diagrams!)
@@ -869,7 +954,7 @@ public class GameplayUIManager : MonoBehaviour
         hlg.childForceExpandHeight = true;
 
         Sprite swordSp = gemSprites.ContainsKey(GemType.Damage) ? gemSprites[GemType.Damage] : null;
-        Sprite boltSp = gemSprites.ContainsKey(GemType.CritDamage) ? gemSprites[GemType.CritDamage] : swordSp;
+        Sprite boltSp = gemSprites.ContainsKey(GemType.Mana) ? gemSprites[GemType.Mana] : swordSp;
         Sprite heartSp = gemSprites.ContainsKey(GemType.Health) ? gemSprites[GemType.Health] : swordSp;
         Sprite shieldSp = gemSprites.ContainsKey(GemType.Shield) ? gemSprites[GemType.Shield] : swordSp;
 
@@ -889,10 +974,10 @@ public class GameplayUIManager : MonoBehaviour
 
         BuildVisualComboCard(
             comboRowObj.transform,
-            "SHARED BOARD AI",
+            "BREAK & LOCK",
             new Color(0.48f, 0.86f, 0.98f, 1f),
             new[] { swordSp, heartSp, shieldSp },
-            "RIVAL SWAPS!\nFoes steal Gems too (Amber ring).");
+            "SHIELD BREAK weakens foes.\nMatch next to Boss Locks!");
 
         // Bottom CTA button
         UnityEngine.UI.Button gotItBtn = MetaUIHelper.CreateButton(
@@ -1072,13 +1157,11 @@ public class GameplayUIManager : MonoBehaviour
     {
         // Đã có thanh máu & giáp trực tiếp dưới chân từng quái (CharacterWorldHUD),
         // tắt hẳn panel máu quái cũ trên TopBar để không che khu vực Round & Pause.
-        currentShownEnemy = null;
         if (enemyInfoPanel != null) enemyInfoPanel.SetActive(false);
     }
 
     public void HideEnemyInfo()
     {
-        currentShownEnemy = null;
         if (enemyInfoPanel != null) enemyInfoPanel.SetActive(false);
     }
 
@@ -1112,6 +1195,143 @@ public class GameplayUIManager : MonoBehaviour
                 playerShieldFill.DOKill();
                 playerShieldFill.DOFillAmount(Mathf.Clamp01(player.CurrentShield / (safeMaxHp * 0.5f)), 0.25f).SetEase(Ease.OutCubic);
             }
+
+            SyncPlayerPortrait(player);
+        }
+    }
+
+    private bool battleStatBarLayoutApplied = false;
+
+    private void ConfigureBattleStatBarLayout()
+    {
+        Transform statGridTf = hpText != null && hpText.transform.parent != null
+            ? hpText.transform.parent.parent
+            : null;
+        Transform characterStatTf = statGridTf != null ? statGridTf.parent : null;
+        Transform statBgInner = characterStatTf != null ? characterStatTf.parent : null;
+
+        if (statBgInner != null)
+        {
+            // 1. Ẩn hẳn ảnh đại diện nhân vật ở góc trái thanh thuộc tính chiến đấu
+            Transform charIconTf = statBgInner.Find("CharacterIcon");
+            if (charIconTf != null)
+            {
+                charIconTf.gameObject.SetActive(false);
+            }
+
+            // 2. Nới rộng cụm chỉ số lấp đầy phần trống bên trái (716px trên nền 960px)
+            RectTransform charStatRt = characterStatTf as RectTransform;
+            if (charStatRt != null)
+            {
+                charStatRt.anchorMin = new Vector2(0f, 0f);
+                charStatRt.anchorMax = new Vector2(0f, 1f);
+                charStatRt.pivot = new Vector2(0f, 0.5f);
+                charStatRt.anchoredPosition = new Vector2(14f, 0f);
+                charStatRt.sizeDelta = new Vector2(716f, 0f);
+            }
+
+            // 3. Căn gọn khung TURN PHASE ở mép phải (212px)
+            Transform charTurnTf = statBgInner.Find("CharacterTurn");
+            RectTransform charTurnRt = charTurnTf as RectTransform;
+            if (charTurnRt != null)
+            {
+                charTurnRt.anchorMin = new Vector2(1f, 0f);
+                charTurnRt.anchorMax = new Vector2(1f, 1f);
+                charTurnRt.pivot = new Vector2(1f, 0.5f);
+                charTurnRt.anchoredPosition = new Vector2(-10f, 0f);
+                charTurnRt.sizeDelta = new Vector2(212f, 0f);
+            }
+        }
+
+        // 4. Tăng kích thước ô lưới 3x2 + icon + chữ số thuộc tính cho dễ đọc rõ ràng
+        if (statGridTf != null)
+        {
+            GridLayoutGroup grid = statGridTf.GetComponent<GridLayoutGroup>();
+            if (grid != null)
+            {
+                grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
+                grid.constraintCount = 3;
+                grid.cellSize = new Vector2(228f, 66f);
+                grid.spacing = new Vector2(8f, 6f);
+                grid.padding = new RectOffset(4, 4, 4, 4);
+                grid.childAlignment = TextAnchor.MiddleCenter;
+            }
+        }
+
+        TextMeshProUGUI[] statTexts = new TextMeshProUGUI[]
+        {
+            hpText, shieldText, damageText, critRateText, critDamageText, blockRateText
+        };
+
+        for (int i = 0; i < statTexts.Length; i++)
+        {
+            TextMeshProUGUI txt = statTexts[i];
+            if (txt == null) continue;
+
+            Transform cellTf = txt.transform.parent;
+            if (cellTf != null)
+            {
+                HorizontalLayoutGroup hlg = cellTf.GetComponent<HorizontalLayoutGroup>();
+                if (hlg != null)
+                {
+                    hlg.spacing = 8f;
+                    hlg.padding = new RectOffset(8, 4, 0, 0);
+                    hlg.childAlignment = TextAnchor.MiddleLeft;
+                    hlg.childControlWidth = false;
+                    hlg.childControlHeight = false;
+                    hlg.childForceExpandWidth = false;
+                    hlg.childForceExpandHeight = false;
+                }
+
+                Transform iconTf = cellTf.Find("StatIcon");
+                RectTransform iconRt = iconTf as RectTransform;
+                if (iconRt != null)
+                {
+                    iconRt.sizeDelta = new Vector2(48f, 48f);
+                    UnityEngine.UI.Image iconImg = iconTf.GetComponent<UnityEngine.UI.Image>();
+                    if (iconImg != null) iconImg.preserveAspect = true;
+                }
+            }
+
+            RectTransform txtRt = txt.rectTransform;
+            if (txtRt != null)
+            {
+                txtRt.sizeDelta = new Vector2(158f, 60f);
+            }
+
+            txt.fontStyle = FontStyles.Bold;
+            txt.alignment = TextAlignmentOptions.MidlineLeft;
+            txt.enableWordWrapping = false;
+            txt.enableAutoSizing = true;
+            txt.fontSizeMin = 24f;
+            txt.fontSizeMax = 36f;
+            txt.color = Color.white;
+        }
+
+        if (statBgInner is RectTransform statBgRt)
+        {
+            LayoutRebuilder.ForceRebuildLayoutImmediate(statBgRt);
+        }
+
+        battleStatBarLayoutApplied = true;
+    }
+
+    private void SyncPlayerPortrait(Player player)
+    {
+        if (!battleStatBarLayoutApplied)
+        {
+            ConfigureBattleStatBarLayout();
+        }
+
+        // Đảm bảo ảnh chân dung bên trái thanh StatBG luôn tắt theo yêu cầu
+        if (playerPortraitImage != null)
+        {
+            Transform parent = playerPortraitImage.transform.parent;
+            if (parent != null && parent.name == "CharacterIcon" &&
+                parent.parent != null && parent.parent.name == "StatBG")
+            {
+                parent.gameObject.SetActive(false);
+            }
         }
     }
 
@@ -1135,12 +1355,12 @@ public class GameplayUIManager : MonoBehaviour
         rt.anchorMax = new Vector2(0f, 0.5f);
         rt.pivot = new Vector2(0f, 0.5f);
         rt.anchoredPosition = new Vector2(26f, 0f);
-        rt.sizeDelta = new Vector2(680f, 78f);
+        rt.sizeDelta = new Vector2(548f, 78f);
         roundText.alignment = TextAlignmentOptions.Left;
         roundText.enableWordWrapping = false;
         roundText.enableAutoSizing = true;
-        roundText.fontSizeMin = 28f;
-        roundText.fontSizeMax = 42f;
+        roundText.fontSizeMin = 22f;
+        roundText.fontSizeMax = 38f;
         roundText.color = new Color(0.98f, 0.94f, 0.84f, 1f);
 
         bool isLevel = GameModeManager.Instance != null && GameModeManager.Instance.CurrentMode == GameModeType.Level;
@@ -1293,6 +1513,16 @@ public class GameplayUIManager : MonoBehaviour
                 text = string.IsNullOrEmpty(data.CustomText) ? "+BUFF" : data.CustomText;
                 color = new Color(0.98f, 0.80f, 0.26f, 1f);
                 startScale = 0.95f;
+                break;
+            case FloatingPopupType.Mana:
+                text = string.IsNullOrEmpty(data.CustomText) ? $"+{data.Damage} MP" : data.CustomText;
+                color = new Color(0.32f, 0.76f, 1.00f, 1f);
+                startScale = 1.05f;
+                break;
+            case FloatingPopupType.Skill:
+                text = string.IsNullOrEmpty(data.CustomText) ? "SKILL!" : data.CustomText;
+                color = new Color(1.00f, 0.88f, 0.26f, 1f);
+                startScale = 1.38f;
                 break;
             default:
                 text = string.IsNullOrEmpty(data.CustomText) ? data.Damage.ToString() : data.CustomText;

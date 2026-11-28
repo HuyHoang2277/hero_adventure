@@ -4,6 +4,12 @@ using System.Linq;
 using UnityEngine;
 using DG.Tweening;
 
+public enum HeroSkillStance
+{
+    AegisSingle = 0,
+    WhirlwindAoe = 1
+}
+
 public class BattleManager : Singleton<BattleManager>
 {
     [Header("State")]
@@ -34,8 +40,9 @@ public class BattleManager : Singleton<BattleManager>
     [SerializeField] private float extraBlastGemFactor = 0.35f;
     [SerializeField] private float comboBonusPerMatch = 0.10f;
     [SerializeField] private float maxComboMultiplier = 1.45f;
-    [SerializeField] private float shieldTurnDecayRate = 0.25f;
+    [SerializeField] private float shieldTurnDecayRate = 0.30f;
     [SerializeField] private float waveBuffDecayRate = 0.50f;
+    [SerializeField] private float gemMaxHpScaleWeight = 0.50f;
     [SerializeField] private float critOverflowToDamageBonus = 0.35f;
     [SerializeField] private float dodgeOverflowToShieldPercent = 0.05f;
 
@@ -44,12 +51,30 @@ public class BattleManager : Singleton<BattleManager>
     [SerializeField] private float supportStrikeDamageMultiplier = 0.50f;
     [SerializeField] private float enemyBasicAttackFallbackMultiplier = 0.65f;
     [SerializeField] private int baseSupportCooldown = 2;
+    [SerializeField] private float shieldBreakBonusDamageRatio = 0.25f;
+    [SerializeField] private float shieldBreakWeakenRatio = 0.25f;
     [SerializeField] private float exploreMinDuration = 1.5f;
     [SerializeField] private float exploreMaxDuration = 2.2f;
     [SerializeField, Range(0f, 1f)] private float exploreEventChance = 0.25f;
     [SerializeField] private float healingSpringPercent = 0.15f;
     [SerializeField] private float shrineShieldPercent = 0.20f;
     [SerializeField] private int baseChestGold = 12;
+
+    [Header("Mana & Skill Stances (Aegis / Whirlwind)")]
+    [SerializeField] private float critGemBonusCritDamage = 8f;
+    [SerializeField] private float playerSkillDamageMultiplier = 2.20f;
+    [SerializeField] private float playerSkillShieldPercent = 0.15f;
+    [SerializeField] private float whirlwindDamageMultiplier = 1.25f;
+    [SerializeField] private float whirlwindShieldPercent = 0.08f;
+    [SerializeField] private float enemySkillDamageMultiplier = 1.55f;
+    [SerializeField] private float bossSkillDamageMultiplier = 1.75f;
+    [SerializeField] private float bossSkillShieldPercent = 0.15f;
+    [SerializeField] private float bossMinionManaShareRatio = 0.40f;
+    [SerializeField] private int bossLockTileCount = 2;
+    [SerializeField] private int bossLockDurationTurns = 2;
+
+    private HeroSkillStance currentSkillStance = HeroSkillStance.AegisSingle;
+    public HeroSkillStance CurrentSkillStance => currentSkillStance;
 
     private float currentBattleSpeed = 1f;
     public float CurrentBattleSpeed => currentBattleSpeed;
@@ -86,12 +111,26 @@ public class BattleManager : Singleton<BattleManager>
         maxComboMultiplier = balanceConfig.maxComboMultiplier;
         shieldTurnDecayRate = balanceConfig.shieldTurnDecayRate;
         waveBuffDecayRate = balanceConfig.waveBuffDecayRate;
+        gemMaxHpScaleWeight = balanceConfig.gemMaxHpScaleWeight;
         critOverflowToDamageBonus = balanceConfig.critOverflowToDamageBonus;
         dodgeOverflowToShieldPercent = balanceConfig.dodgeOverflowToShieldPercent;
         overkillCleaveRatio = balanceConfig.overkillCleaveRatio;
         supportStrikeDamageMultiplier = balanceConfig.supportStrikeDamageMultiplier;
         enemyBasicAttackFallbackMultiplier = balanceConfig.enemyBasicAttackFallbackMultiplier;
         baseSupportCooldown = balanceConfig.baseSupportCooldown;
+        shieldBreakBonusDamageRatio = balanceConfig.shieldBreakBonusDamageRatio;
+        shieldBreakWeakenRatio = balanceConfig.shieldBreakWeakenRatio;
+        critGemBonusCritDamage = balanceConfig.critGemBonusCritDamage;
+        playerSkillDamageMultiplier = balanceConfig.playerSkillDamageMultiplier;
+        playerSkillShieldPercent = balanceConfig.playerSkillShieldPercent;
+        whirlwindDamageMultiplier = balanceConfig.whirlwindDamageMultiplier;
+        whirlwindShieldPercent = balanceConfig.whirlwindShieldPercent;
+        enemySkillDamageMultiplier = balanceConfig.enemySkillDamageMultiplier;
+        bossSkillDamageMultiplier = balanceConfig.bossSkillDamageMultiplier;
+        bossSkillShieldPercent = balanceConfig.bossSkillShieldPercent;
+        bossMinionManaShareRatio = balanceConfig.bossMinionManaShareRatio;
+        bossLockTileCount = balanceConfig.bossLockTileCount;
+        bossLockDurationTurns = balanceConfig.bossLockDurationTurns;
     }
 
     private void EnsureCharacterParent()
@@ -188,8 +227,27 @@ public class BattleManager : Singleton<BattleManager>
         currentState = GameState.Running;
         ApplyCurrentTimeScale();
         gameplayUIManager?.UpdateSpeedButtonUI(currentBattleSpeed);
+        gameplayUIManager?.UpdateSkillStanceUI(currentSkillStance);
         currentStrategy.Initialize(this);
         StartCoroutine(currentStrategy.OnWaveCleared(this));
+    }
+
+    public void ToggleSkillStance()
+    {
+        currentSkillStance = currentSkillStance == HeroSkillStance.AegisSingle
+            ? HeroSkillStance.WhirlwindAoe
+            : HeroSkillStance.AegisSingle;
+        gameplayUIManager?.UpdateSkillStanceUI(currentSkillStance);
+        string msg = currentSkillStance == HeroSkillStance.AegisSingle
+            ? "SKILL STANCE: AEGIS (Single 2.2x + 15% SHD)"
+            : "SKILL STANCE: WHIRLWIND (AOE 1.25x All + 8% SHD)";
+        gameplayUIManager?.ShowNotificationBanner(msg, new Color(0.14f, 0.36f, 0.68f, 0.94f), 0.95f);
+    }
+
+    private float GetCurrentEnemyShieldPierceRatio()
+    {
+        EndlessModeStrategy endless = currentStrategy as EndlessModeStrategy;
+        return endless != null ? endless.GetEnemyShieldPierceRatio() : 0f;
     }
 
     public void ToggleBattleSpeed()
@@ -337,6 +395,7 @@ public class BattleManager : Singleton<BattleManager>
         {
             Enemy newEnemy = PoolingManager.Spawn(enemyPrefab, alignedPositions[i], Quaternion.identity, characterParent);
             newEnemy.InitStat(enemiesToSpawn[i]);
+            newEnemy.SetBossFlag(isBoss && i == spawnCount - 1);
             newEnemy.ApplyDifficultyMultiplier(hpMultiplier, dmgMultiplier, shieldMultiplier);
             activeEnemies.Add(newEnemy);
         }
@@ -458,6 +517,7 @@ public class BattleManager : Singleton<BattleManager>
     private float turnHealPercent = 0f;
     private float turnShieldFlat = 0f;
     private float turnShieldPercent = 0f;
+    private float turnMana = 0f;
     private float turnCritRate = 0f;
     private float turnCritDamage = 0f;
     private float turnDodge = 0f;
@@ -471,6 +531,7 @@ public class BattleManager : Singleton<BattleManager>
         {
             player.DecayShield(shieldTurnDecayRate);
             player.TickTurnBuffs();
+            gameGrid?.TickLockedGems();
         }
         isFirstTurnOfWave = false;
 
@@ -492,6 +553,7 @@ public class BattleManager : Singleton<BattleManager>
         turnHealPercent = 0f;
         turnShieldFlat = 0f;
         turnShieldPercent = 0f;
+        turnMana = 0f;
         turnCritRate = 0f;
         turnCritDamage = 0f;
         turnDodge = 0f;
@@ -549,24 +611,32 @@ public class BattleManager : Singleton<BattleManager>
                     turnShieldFlat += totalPower;
                     turnShieldPercent += totalPercent;
                     break;
-                case GemType.CritRate: turnCritRate += totalPower; break;
-                case GemType.CritDamage: turnCritDamage += totalPower; break;
+                case GemType.Mana:
+                    turnMana += totalPower;
+                    break;
+                case GemType.CritRate:
+                    turnCritRate += totalPower;
+                    turnCritDamage += (totalPower / 5f) * critGemBonusCritDamage;
+                    break;
                 case GemType.Dodge: turnDodge += totalPower; break;
             }
         }
     }
 
-    private void ApplyTurnSupportAndOverflow(BaseCharacter actor, float comboMultiplier)
+    private void ApplyTurnSupportAndOverflow(BaseCharacter actor, float comboMultiplier, float gemMasteryMult = 1f)
     {
+        // Phần % MaxHP chỉ hưởng 50% hệ số tăng thêm từ Gem Mastery để tránh lạm phát hồi/giáp ở Late-Game
+        float maxHpPercentScale = 1f + Mathf.Max(0f, gemMasteryMult - 1f) * gemMaxHpScaleWeight;
+
         if (turnHealFlat > 0f || turnHealPercent > 0f)
         {
-            float healAmount = (turnHealFlat + actor.CurrentMaxHealth * turnHealPercent) * comboMultiplier;
+            float healAmount = (turnHealFlat * gemMasteryMult + actor.CurrentMaxHealth * turnHealPercent * maxHpPercentScale) * comboMultiplier;
             actor.Heal(healAmount);
         }
 
         if (turnShieldFlat > 0f || turnShieldPercent > 0f)
         {
-            float shieldAmount = (turnShieldFlat + actor.CurrentMaxHealth * turnShieldPercent) * comboMultiplier;
+            float shieldAmount = (turnShieldFlat * gemMasteryMult + actor.CurrentMaxHealth * turnShieldPercent * maxHpPercentScale) * comboMultiplier;
             actor.AddShield(shieldAmount);
         }
 
@@ -615,7 +685,12 @@ public class BattleManager : Singleton<BattleManager>
             if (isPlayer)
             {
                 float gemMasteryMult = player != null ? player.GemPowerMultiplier : 1f;
-                ApplyTurnSupportAndOverflow(player, comboMultiplier * gemMasteryMult);
+                ApplyTurnSupportAndOverflow(player, comboMultiplier, gemMasteryMult);
+
+                if (turnMana > 0f && player != null && !player.IsDead())
+                {
+                    player.AddMana(turnMana * comboMultiplier);
+                }
 
                 // Nội tại trang bị: Match-4+ hồi máu phụ (ví dụ Phoenix Ring)
                 if (maxAnyMatchCount >= 4 && player != null && player.Match4BonusHeal > 0f)
@@ -623,100 +698,239 @@ public class BattleManager : Singleton<BattleManager>
                     player.Heal(player.Match4BonusHeal);
                 }
 
-                // Player single combined attack
-                if (turnDamage > 0f)
-                {
-                    currentState = GameState.SelectingTarget;
-                    Enemy selectedTarget = null;
+                bool willCastSkill = player != null && !player.IsDead() && player.IsManaFull;
+                bool useWhirlwind = willCastSkill && currentSkillStance == HeroSkillStance.WhirlwindAoe;
+                bool needsSingleTarget = turnDamage > 0f || (willCastSkill && !useWhirlwind);
 
-                    if (enemySelectionManager != null)
+                if ((needsSingleTarget || willCastSkill) && activeEnemies.Exists(e => e != null && !e.IsDead()))
+                {
+                    Enemy selectedTarget = null;
+                    if (needsSingleTarget)
                     {
-                        yield return StartCoroutine(
-                            enemySelectionManager.SelectTarget(activeEnemies, (t) => selectedTarget = t)
-                        );
-                    }
-                    else
-                    {
-                        selectedTarget = activeEnemies.Find(e => !e.IsDead());
+                        currentState = GameState.SelectingTarget;
+                        if (enemySelectionManager != null)
+                        {
+                            yield return StartCoroutine(
+                                enemySelectionManager.SelectTarget(activeEnemies, (t) => selectedTarget = t)
+                            );
+                        }
+                        else
+                        {
+                            selectedTarget = activeEnemies.Find(e => e != null && !e.IsDead());
+                        }
                     }
 
                     currentState = GameState.Matching;
 
-                    if (selectedTarget != null)
+                    if (turnDamage > 0f && selectedTarget != null && !selectedTarget.IsDead())
                     {
                         gameplayUIManager?.ShowEnemyInfo(selectedTarget);
-                        yield return StartCoroutine(player.PerformAttackSequence(selectedTarget, turnDamage * comboMultiplier * gemMasteryMult));
+                        yield return StartCoroutine(player.PerformAttackSequence(
+                            selectedTarget,
+                            turnDamage * comboMultiplier * gemMasteryMult,
+                            0f,
+                            shieldBreakBonusDamageRatio,
+                            shieldBreakWeakenRatio));
 
-                        // Sát thương lan (Overkill Cleave) khi ghép >= 2 cụm Damage hoặc Match-4+ Damage
                         bool allowOverkillCleave = turnDamageGroupCount >= 2 || maxDamageMatchCount >= 4;
                         if (allowOverkillCleave && selectedTarget.IsDead() && selectedTarget.LastOverkillDamage >= 1f)
                         {
-                            float cleaveDamage = Mathf.Round(selectedTarget.LastOverkillDamage * overkillCleaveRatio * 10f) / 10f;
-                            Enemy previousTarget = selectedTarget;
-                            int cleaveHops = 0;
-
-                            while (cleaveDamage >= 1f && cleaveHops < 2)
-                            {
-                                Enemy cleaveTarget = activeEnemies.Find(e => e != null && e != previousTarget && !e.IsDead());
-                                if (cleaveTarget == null) break;
-
-                                cleaveHops++;
-                                yield return new WaitForSeconds(0.15f);
-                                AudioManager.Instance?.PlayAttackHit();
-                                cleaveTarget.TakeDamage(cleaveDamage, false);
-
-                                if (cleaveTarget.IsDead() && cleaveTarget.LastOverkillDamage >= 1f)
-                                {
-                                    previousTarget = cleaveTarget;
-                                    cleaveDamage = Mathf.Round(cleaveTarget.LastOverkillDamage * overkillCleaveRatio * 10f) / 10f;
-                                }
-                                else
-                                {
-                                    break;
-                                }
-                            }
+                            yield return StartCoroutine(RunOverkillCleave(selectedTarget, overkillCleaveRatio));
                         }
 
-                        yield return new WaitForSeconds(0.3f);
+                        yield return new WaitForSeconds(0.22f);
                         selectedTarget.HideTargetIndicator();
                         gameplayUIManager?.HideEnemyInfo();
+                    }
+
+                    // Tự xả Skill khi đầy 100 MP: Aegis Slash (đơn mục tiêu + 15% Shield) hoặc Whirlwind (AOE toàn bộ quái + 8% Shield)
+                    if (willCastSkill && player != null && !player.IsDead() && player.IsManaFull)
+                    {
+                        List<Enemy> livingNow = activeEnemies.FindAll(e => e != null && !e.IsDead());
+                        if (livingNow.Count > 0)
+                        {
+                            player.ConsumeAllMana();
+
+                            if (useWhirlwind)
+                            {
+                                float whirlShield = Mathf.Round(player.CurrentMaxHealth * whirlwindShieldPercent * 10f) / 10f;
+                                if (whirlShield > 0f) player.AddShield(whirlShield);
+
+                                gameplayUIManager?.ShowNotificationBanner(
+                                    $"WHIRLWIND AOE!  +{Mathf.RoundToInt(whirlShield)} SHD",
+                                    new Color(0.84f, 0.36f, 0.12f, 0.94f),
+                                    0.95f);
+
+                                List<BaseCharacter> aoeTargets = new List<BaseCharacter>(livingNow.Count);
+                                for (int i = 0; i < livingNow.Count; i++) aoeTargets.Add(livingNow[i]);
+
+                                yield return StartCoroutine(player.PerformWhirlwindSkillSequence(
+                                    aoeTargets,
+                                    whirlwindDamageMultiplier * gemMasteryMult,
+                                    "WHIRLWIND!",
+                                    new Color(1f, 0.56f, 0.18f, 1f),
+                                    shieldBreakBonusDamageRatio,
+                                    shieldBreakWeakenRatio));
+
+                                yield return new WaitForSeconds(0.25f);
+                            }
+                            else
+                            {
+                                Enemy skillTarget = (selectedTarget != null && !selectedTarget.IsDead())
+                                    ? selectedTarget
+                                    : livingNow[0];
+
+                                float skillShield = Mathf.Round(player.CurrentMaxHealth * playerSkillShieldPercent * 10f) / 10f;
+                                if (skillShield > 0f) player.AddShield(skillShield);
+
+                                gameplayUIManager?.ShowNotificationBanner(
+                                    $"AEGIS SLASH!  +{Mathf.RoundToInt(skillShield)} SHD",
+                                    new Color(0.14f, 0.48f, 0.86f, 0.94f),
+                                    0.95f);
+
+                                yield return StartCoroutine(player.PerformSkillAttackSequence(
+                                    skillTarget,
+                                    playerSkillDamageMultiplier * gemMasteryMult,
+                                    "AEGIS SLASH!",
+                                    new Color(0.28f, 0.82f, 1f, 1f),
+                                    0f,
+                                    shieldBreakBonusDamageRatio,
+                                    shieldBreakWeakenRatio));
+
+                                if (skillTarget.IsDead() && skillTarget.LastOverkillDamage >= 1f)
+                                {
+                                    yield return StartCoroutine(RunOverkillCleave(skillTarget, 1.0f));
+                                }
+
+                                yield return new WaitForSeconds(0.25f);
+                                skillTarget.HideTargetIndicator();
+                                gameplayUIManager?.HideEnemyInfo();
+                            }
+                        }
                     }
                 }
             }
             else
             {
-                // Enemy turn actions (Quái chủ công theo vòng xoay)
+                // Enemy turn actions (Quái chủ công theo vòng xoay + Mana/Boss Hazard + Endless Armor Sunder)
                 Enemy actingEnemy = (currentActingEnemy != null && !currentActingEnemy.IsDead())
                     ? currentActingEnemy
                     : activeEnemies.Find(e => e != null && !e.IsDead());
 
                 if (actingEnemy != null && player != null && !player.IsDead())
                 {
-                    ApplyTurnSupportAndOverflow(actingEnemy, comboMultiplier);
+                    ApplyTurnSupportAndOverflow(actingEnemy, comboMultiplier, 1f);
+                    float enemySunder = GetCurrentEnemyShieldPierceRatio();
 
-                    if (turnDamage > 0f)
+                    if (turnMana > 0f)
                     {
-                        yield return StartCoroutine(actingEnemy.PerformAttackSequence(player, turnDamage * comboMultiplier));
-                        yield return new WaitForSeconds(0.3f);
+                        float gainedMana = turnMana * comboMultiplier;
+                        actingEnemy.AddMana(gainedMana);
+
+                        if (!actingEnemy.IsBoss && bossMinionManaShareRatio > 0f)
+                        {
+                            Enemy livingBoss = activeEnemies.Find(e => e != null && !e.IsDead() && e.IsBoss);
+                            if (livingBoss != null)
+                            {
+                                livingBoss.AddMana(gainedMana * bossMinionManaShareRatio);
+                            }
+                        }
                     }
-                    else if (enemyBasicAttackFallbackMultiplier > 0f)
+
+                    Enemy skillCaster = null;
+                    if (actingEnemy.IsManaFull)
                     {
-                        // Dù trên bàn không có ngọc Damage, quái chủ công vẫn tung 1 đòn đánh thường nhẹ để giữ áp lực
-                        yield return StartCoroutine(actingEnemy.PerformAttackSequence(player, enemyBasicAttackFallbackMultiplier));
+                        skillCaster = actingEnemy;
+                    }
+                    else
+                    {
+                        Enemy readyBoss = activeEnemies.Find(e => e != null && !e.IsDead() && e.IsBoss && e.IsManaFull);
+                        if (readyBoss != null) skillCaster = readyBoss;
+                    }
+
+                    bool enemySkillFired = false;
+                    if (skillCaster != null && !player.IsDead())
+                    {
+                        enemySkillFired = true;
+                        skillCaster.ConsumeAllMana();
+
+                        if (skillCaster.IsBoss)
+                        {
+                            float bossShield = Mathf.Round(skillCaster.CurrentMaxHealth * bossSkillShieldPercent * 10f) / 10f;
+                            if (bossShield > 0f) skillCaster.AddShield(bossShield);
+
+                            int locked = gameGrid != null ? gameGrid.ApplyBossLockHazard(bossLockTileCount, bossLockDurationTurns) : 0;
+                            string bannerText = locked > 0
+                                ? $"BOSS SKILL!  SHIELD + {locked} GEMS LOCKED"
+                                : "BOSS SKILL!  IMPACT + SHIELD";
+
+                            gameplayUIManager?.ShowNotificationBanner(
+                                bannerText,
+                                new Color(0.76f, 0.16f, 0.14f, 0.94f),
+                                1.05f);
+
+                            yield return StartCoroutine(skillCaster.PerformSkillAttackSequence(
+                                player,
+                                bossSkillDamageMultiplier,
+                                "BOSS SKILL!",
+                                new Color(1f, 0.34f, 0.18f, 1f),
+                                enemySunder,
+                                shieldBreakBonusDamageRatio,
+                                shieldBreakWeakenRatio));
+                        }
+                        else
+                        {
+                            yield return StartCoroutine(skillCaster.PerformSkillAttackSequence(
+                                player,
+                                enemySkillDamageMultiplier,
+                                "SKILL!",
+                                new Color(1f, 0.66f, 0.18f, 1f),
+                                enemySunder,
+                                shieldBreakBonusDamageRatio,
+                                shieldBreakWeakenRatio));
+                        }
                         yield return new WaitForSeconds(0.25f);
+                    }
+
+                    if (!player.IsDead() && actingEnemy != skillCaster)
+                    {
+                        if (turnDamage > 0f)
+                        {
+                            yield return StartCoroutine(actingEnemy.PerformAttackSequence(
+                                player,
+                                turnDamage * comboMultiplier,
+                                enemySunder,
+                                shieldBreakBonusDamageRatio,
+                                shieldBreakWeakenRatio));
+                            yield return new WaitForSeconds(0.3f);
+                        }
+                        else if (!enemySkillFired && enemyBasicAttackFallbackMultiplier > 0f)
+                        {
+                            yield return StartCoroutine(actingEnemy.PerformAttackSequence(
+                                player,
+                                enemyBasicAttackFallbackMultiplier,
+                                enemySunder,
+                                shieldBreakBonusDamageRatio,
+                                shieldBreakWeakenRatio));
+                            yield return new WaitForSeconds(0.25f);
+                        }
                     }
 
                     actingEnemy.ResetSupportCooldown();
 
-                    // Quái phụ giảm hồi chiêu và tung đòn đánh phụ (50% BaseDamage) khi sẵn sàng
-                    List<Enemy> supporters = activeEnemies.FindAll(e => e != null && !e.IsDead() && e != actingEnemy);
+                    List<Enemy> supporters = activeEnemies.FindAll(e => e != null && !e.IsDead() && e != actingEnemy && e != skillCaster);
                     foreach (Enemy supporter in supporters)
                     {
                         if (player == null || player.IsDead()) break;
 
                         if (supporter.TickSupportCooldown())
                         {
-                            yield return StartCoroutine(supporter.PerformAttackSequence(player, supportStrikeDamageMultiplier));
+                            yield return StartCoroutine(supporter.PerformAttackSequence(
+                                player,
+                                supportStrikeDamageMultiplier,
+                                enemySunder,
+                                shieldBreakBonusDamageRatio,
+                                shieldBreakWeakenRatio));
                             yield return new WaitForSeconds(0.2f);
                         }
                     }
@@ -731,6 +945,7 @@ public class BattleManager : Singleton<BattleManager>
         if (activeEnemies.Count == 0)
         {
             currentActingEnemy = null;
+            gameGrid?.ClearAllLocks();
             if (AudioManager.Instance != null) AudioManager.Instance.PlayWaveClear();
             StartCoroutine(currentStrategy.OnWaveCleared(this));
             yield break;
@@ -763,6 +978,34 @@ public class BattleManager : Singleton<BattleManager>
             {
                 currentState = GameState.Finished;
                 gameplayUIManager?.ShowGameOver(player);
+            }
+        }
+    }
+
+    private IEnumerator RunOverkillCleave(Enemy killedTarget, float cleaveRatio)
+    {
+        float cleaveDamage = Mathf.Round(killedTarget.LastOverkillDamage * cleaveRatio * 10f) / 10f;
+        Enemy previousTarget = killedTarget;
+        int cleaveHops = 0;
+
+        while (cleaveDamage >= 1f && cleaveHops < 2)
+        {
+            Enemy cleaveTarget = activeEnemies.Find(e => e != null && e != previousTarget && !e.IsDead());
+            if (cleaveTarget == null) break;
+
+            cleaveHops++;
+            yield return new WaitForSeconds(0.15f);
+            AudioManager.Instance?.PlayAttackHit();
+            cleaveTarget.TakeDamage(cleaveDamage, false);
+
+            if (cleaveTarget.IsDead() && cleaveTarget.LastOverkillDamage >= 1f)
+            {
+                previousTarget = cleaveTarget;
+                cleaveDamage = Mathf.Round(cleaveTarget.LastOverkillDamage * cleaveRatio * 10f) / 10f;
+            }
+            else
+            {
+                break;
             }
         }
     }
@@ -829,7 +1072,22 @@ public class BattleManager : Singleton<BattleManager>
             if (shieldMove.matchCount >= 3) return shieldMove;
         }
 
-        // 2. Prioritize Damage moves to strike Player
+        // 2. Mana Opportunism & Denial (tranh ngọc Mana đúng chất PokiWar)
+        var manaMoves = moves.FindAll(m => m.gemType == GemType.Mana);
+        if (manaMoves.Count > 0)
+        {
+            manaMoves.Sort((a, b) => b.matchCount.CompareTo(a.matchCount));
+            Enemy livingBoss = activeEnemies.Find(e => e != null && !e.IsDead() && e.IsBoss);
+            bool enemyReadySoon = enemy.CurrentMana >= 65f || (livingBoss != null && livingBoss.CurrentMana >= 65f);
+            bool denyPlayerUlt = player != null && player.CurrentMana >= 65f && Random.value < 0.65f;
+
+            if (enemyReadySoon || denyPlayerUlt)
+            {
+                return manaMoves[0];
+            }
+        }
+
+        // 3. Prioritize Damage moves to strike Player
         var damageMoves = moves.FindAll(m => m.gemType == GemType.Damage);
         if (damageMoves.Count > 0)
         {
@@ -837,7 +1095,13 @@ public class BattleManager : Singleton<BattleManager>
             return damageMoves[0];
         }
 
-        // 3. Otherwise pick the move with the highest match count
+        // 4. Prefer Mana over minor buffs when no Damage move is available
+        if (manaMoves.Count > 0)
+        {
+            return manaMoves[0];
+        }
+
+        // 5. Otherwise pick the move with the highest match count
         moves.Sort((a, b) => b.matchCount.CompareTo(a.matchCount));
         return moves[0];
     }

@@ -171,6 +171,29 @@ public class CombatVFXManager : MonoBehaviour
         }
     }
 
+    public void PlaySkillBurst(Vector3 worldPos, Color primaryColor)
+    {
+        if (burstParticles == null) InitializeParticleSystem();
+        if (burstParticles == null) return;
+
+        Color accent = Color.Lerp(primaryColor, Color.white, 0.45f);
+        for (int i = 0; i < 24; i++)
+        {
+            float angle = (Mathf.PI * 2f * i) / 24f + Random.Range(-0.12f, 0.12f);
+            float speed = Random.Range(2.6f, 5.4f);
+            Vector3 velocity = new Vector3(Mathf.Cos(angle) * speed, Mathf.Sin(angle) * speed + 0.45f, 0f);
+            var emitParams = new ParticleSystem.EmitParams
+            {
+                position = worldPos + new Vector3(0f, 0.15f, 0f),
+                velocity = velocity,
+                startColor = (i % 2 == 0) ? primaryColor : accent,
+                startSize = Random.Range(0.12f, 0.22f),
+                startLifetime = Random.Range(0.35f, 0.58f)
+            };
+            burstParticles.Emit(emitParams, 1);
+        }
+    }
+
     /// <summary>
     /// Hit-stop tập trung trên unscaled time — tự khôi phục đúng tốc độ 1x/2x của BattleManager và không đè Pause.
     /// </summary>

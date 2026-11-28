@@ -287,6 +287,16 @@ public class GameGrid : MonoBehaviour
 
         if (!IsValidGridPos(from) || !IsValidGridPos(to)) return false;
 
+        Gem gemA = gridGems[from.x, from.y];
+        Gem gemB = gridGems[to.x, to.y];
+        if (gemA == null || gemB == null) return false;
+        if (gemA.IsLocked || gemB.IsLocked)
+        {
+            if (gemA.IsLocked) gemA.PlayLockedFeedback();
+            if (gemB.IsLocked) gemB.PlayLockedFeedback();
+            return false;
+        }
+
         // Must be adjacent (4-direction)
         int dist = Mathf.Abs(from.x - to.x) + Mathf.Abs(from.y - to.y);
         if (dist != 1) return false;
@@ -490,6 +500,9 @@ public class GameGrid : MonoBehaviour
             // 2. Identify special blasts (Match 4: Row/Col sweep, Match 5+: 3x3 Area blast)
             HashSet<Gem> extraBlastedGems = new HashSet<Gem>();
             ProcessSpecialExplosions(matches, allMatchedGems, extraBlastedGems);
+
+            // 2.5 Giải khóa bất kỳ ô nào kề trực tiếp với ngọc bị ăn hoặc nằm trong vụ nổ đặc biệt
+            UnlockAdjacentBossLocks(allMatchedGems, extraBlastedGems);
 
             // 3. Post events for standard matched groups
             foreach (List<Gem> group in matches)
@@ -845,6 +858,7 @@ public class GameGrid : MonoBehaviour
         Gem gemB = gridGems[b.x, b.y];
 
         if (gemA == null || gemB == null) return;
+        if (gemA.IsLocked || gemB.IsLocked) return;
         if (gemA.GetGemData().gemType == gemB.GetGemData().gemType) return;
 
         // Temporary swap
@@ -896,6 +910,108 @@ public class GameGrid : MonoBehaviour
         }
 
         yield return new WaitForSeconds(0.35f);
+    }
+
+    public int ApplyBossLockHazard(int count, int turns)
+    {
+        if (gridGems == null || count <= 0 || turns <= 0) return 0;
+
+        List<Gem> candidates = new List<Gem>(gridSize * gridSize);
+        for (int x = 0; x < gridSize; x++)
+        {
+            for (int y = 0; y < gridSize; y++)
+            {
+                Gem g = gridGems[x, y];
+                if (g != null && !g.IsLocked) candidates.Add(g);
+            }
+        }
+
+        int lockedApplied = 0;
+        for (int i = 0; i < count && candidates.Count > 0; i++)
+        {
+            int idx = UnityEngine.Random.Range(0, candidates.Count);
+            Gem pick = candidates[idx];
+            candidates.RemoveAt(idx);
+
+            pick.SetLocked(turns);
+            if (!HasValidMoves())
+            {
+                // Tuyệt đối không khóa nếu khiến bàn cờ mất hết nước đi hợp lệ
+                pick.SetLocked(0);
+                continue;
+            }
+
+            lockedApplied++;
+            pick.transform.DOPunchScale(Vector3.one * 0.22f, 0.25f);
+            CombatVFXManager.Instance?.PlaySupportSparkle(pick.transform.position, new Color(0.98f, 0.56f, 0.14f, 1f));
+        }
+
+        return lockedApplied;
+    }
+
+    public void TickLockedGems()
+    {
+        if (gridGems == null) return;
+        for (int x = 0; x < gridSize; x++)
+        {
+            for (int y = 0; y < gridSize; y++)
+            {
+                if (gridGems[x, y] != null && gridGems[x, y].IsLocked)
+                {
+                    gridGems[x, y].TickLockTurn();
+                }
+            }
+        }
+    }
+
+    public void ClearAllLocks()
+    {
+        if (gridGems == null) return;
+        for (int x = 0; x < gridSize; x++)
+        {
+            for (int y = 0; y < gridSize; y++)
+            {
+                if (gridGems[x, y] != null && gridGems[x, y].IsLocked)
+                {
+                    gridGems[x, y].SetLocked(0);
+                }
+            }
+        }
+    }
+
+    private void UnlockAdjacentBossLocks(HashSet<Gem> allMatched, HashSet<Gem> extraBlasted)
+    {
+        if (gridGems == null) return;
+
+        void TryUnlockNeighbor(Vector2Int p)
+        {
+            Vector2Int[] dirs = { Vector2Int.up, Vector2Int.down, Vector2Int.left, Vector2Int.right };
+            for (int d = 0; d < dirs.Length; d++)
+            {
+                Vector2Int np = p + dirs[d];
+                if (!IsValidGridPos(np)) continue;
+                Gem ng = gridGems[np.x, np.y];
+                if (ng != null && ng.IsLocked)
+                {
+                    ng.SetLocked(0);
+                    CombatVFXManager.Instance?.PlaySupportSparkle(ng.transform.position, new Color(0.45f, 0.90f, 1f, 1f));
+                }
+            }
+        }
+
+        foreach (Gem g in allMatched)
+        {
+            if (g == null) continue;
+            if (g.IsLocked) g.SetLocked(0);
+            TryUnlockNeighbor(g.gridPosition);
+        }
+
+        foreach (Gem g in extraBlasted)
+        {
+            if (g == null) continue;
+            if (g.IsLocked) g.SetLocked(0);
+            TryUnlockNeighbor(g.gridPosition);
+        }
     }
 
     #endregion

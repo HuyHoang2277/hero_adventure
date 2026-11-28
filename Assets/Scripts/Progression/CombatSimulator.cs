@@ -6,8 +6,9 @@ public enum SimGearPreset
 {
     None,
     StarterIronSword,
-    MidGameRareSet,
-    FullEpicMaxed
+    MidGameFrostRareSet,
+    FullPaladinEpicMaxed,
+    FullDragonSTierMaxed
 }
 
 public struct SimConfig
@@ -24,9 +25,27 @@ public struct SimConfig
     public float MaxComboMultiplier;
     public float ShieldTurnDecayRate;
     public float WaveBuffDecayRate;
+    public float GemMaxHpScaleWeight;
     public float OverkillCleaveRatio;
     public float SupportStrikeMultiplier;
     public float EnemyBasicFallbackMultiplier;
+    public float ShieldBreakBonusDamageRatio;
+    public float ShieldBreakWeakenRatio;
+    public float CritGemBonusCritDamage;
+    public float PlayerSkillDamageMultiplier;
+    public float PlayerSkillShieldPercent;
+    public float WhirlwindDamageMultiplier;
+    public float WhirlwindShieldPercent;
+    public float EnemySkillDamageMultiplier;
+    public float BossSkillDamageMultiplier;
+    public float BossSkillShieldPercent;
+    public float BossMinionManaShareRatio;
+    public float EndlessHpIncrementPerRound;
+    public float EndlessDamageIncrementPerRound;
+    public float EndlessShieldIncrementPerRound;
+    public int EndlessSunderStartRound;
+    public float EndlessSunderPerRound;
+    public float EndlessSunderMaxRatio;
 
     public static SimConfig CreateDefault(BalanceConfigSO so = null)
     {
@@ -42,11 +61,29 @@ public struct SimConfig
             ExtraBlastGemFactor = so != null ? so.extraBlastGemFactor : 0.35f,
             ComboBonusPerMatch = so != null ? so.comboBonusPerMatch : 0.10f,
             MaxComboMultiplier = so != null ? so.maxComboMultiplier : 1.45f,
-            ShieldTurnDecayRate = so != null ? so.shieldTurnDecayRate : 0.25f,
+            ShieldTurnDecayRate = so != null ? so.shieldTurnDecayRate : 0.30f,
             WaveBuffDecayRate = so != null ? so.waveBuffDecayRate : 0.50f,
+            GemMaxHpScaleWeight = so != null ? so.gemMaxHpScaleWeight : 0.50f,
             OverkillCleaveRatio = so != null ? so.overkillCleaveRatio : 0.50f,
             SupportStrikeMultiplier = so != null ? so.supportStrikeDamageMultiplier : 0.50f,
-            EnemyBasicFallbackMultiplier = so != null ? so.enemyBasicAttackFallbackMultiplier : 0.65f
+            EnemyBasicFallbackMultiplier = so != null ? so.enemyBasicAttackFallbackMultiplier : 0.65f,
+            ShieldBreakBonusDamageRatio = so != null ? so.shieldBreakBonusDamageRatio : 0.25f,
+            ShieldBreakWeakenRatio = so != null ? so.shieldBreakWeakenRatio : 0.25f,
+            CritGemBonusCritDamage = so != null ? so.critGemBonusCritDamage : 8f,
+            PlayerSkillDamageMultiplier = so != null ? so.playerSkillDamageMultiplier : 2.20f,
+            PlayerSkillShieldPercent = so != null ? so.playerSkillShieldPercent : 0.15f,
+            WhirlwindDamageMultiplier = so != null ? so.whirlwindDamageMultiplier : 1.25f,
+            WhirlwindShieldPercent = so != null ? so.whirlwindShieldPercent : 0.08f,
+            EnemySkillDamageMultiplier = so != null ? so.enemySkillDamageMultiplier : 1.55f,
+            BossSkillDamageMultiplier = so != null ? so.bossSkillDamageMultiplier : 1.75f,
+            BossSkillShieldPercent = so != null ? so.bossSkillShieldPercent : 0.15f,
+            BossMinionManaShareRatio = so != null ? so.bossMinionManaShareRatio : 0.40f,
+            EndlessHpIncrementPerRound = so != null ? so.endlessHpIncrementPerRound : 0.18f,
+            EndlessDamageIncrementPerRound = so != null ? so.endlessDamageIncrementPerRound : 0.13f,
+            EndlessShieldIncrementPerRound = so != null ? so.endlessShieldIncrementPerRound : 0.12f,
+            EndlessSunderStartRound = so != null ? so.endlessSunderStartRound : 11,
+            EndlessSunderPerRound = so != null ? so.endlessSunderPerRound : 0.025f,
+            EndlessSunderMaxRatio = so != null ? so.endlessSunderMaxRatio : 0.40f
         };
     }
 }
@@ -91,6 +128,8 @@ public static class CombatSimulator
         public float MaxHp;
         public float Hp;
         public float Shield;
+        public float Mana;
+        public bool IsBoss;
         public float BaseDamage;
         public float BaseCritRate;
         public float BaseCritDamage;
@@ -103,6 +142,8 @@ public static class CombatSimulator
         public int SupportCooldown = 2;
         public int MaxSupportCooldown = 2;
         public float LastOverkill = 0f;
+        public int WeakenTurns = 0;
+        public float WeakenRatio = 0f;
         public readonly List<SimTimedBuff> Buffs = new List<SimTimedBuff>();
 
         public bool IsDead => Hp <= 0f;
@@ -123,6 +164,11 @@ public static class CombatSimulator
 
         public void TickTurn(float shieldDecay)
         {
+            if (WeakenTurns > 0)
+            {
+                WeakenTurns--;
+                if (WeakenTurns <= 0) WeakenRatio = 0f;
+            }
             if (Shield > 0f)
             {
                 Shield *= (1f - shieldDecay);
@@ -172,9 +218,15 @@ public static class CombatSimulator
             Shield = Math.Min(MaxHp * 0.50f, Shield + amount);
         }
 
+        public void AddMana(float amount)
+        {
+            Mana = Math.Min(100f, Mana + amount);
+        }
+
         public float RollAttackDamage(float multiplier, System.Random rng)
         {
             float dmg = BaseDamage;
+            if (WeakenTurns > 0 && WeakenRatio > 0f) dmg *= (1f - WeakenRatio);
             if ((float)(rng.NextDouble() * 100.0) <= CurCritRate)
             {
                 dmg += dmg * (CurCritDamage / 100f);
@@ -192,7 +244,7 @@ public static class CombatSimulator
             return dmg * multiplier;
         }
 
-        public void TakeDamage(float rawDamage, System.Random rng)
+        public void TakeDamage(float rawDamage, System.Random rng, SimUnit attacker = null, float shieldPierce = 0f, float breakBonusRatio = 0.25f, float breakWeakenRatio = 0.25f)
         {
             LastOverkill = 0f;
             if ((float)(rng.NextDouble() * 100.0) <= CurDodge)
@@ -209,13 +261,31 @@ public static class CombatSimulator
                 return;
             }
 
-            float dmg = rawDamage;
-            if (Shield > 0f)
+            float clampedPierce = Math.Min(0.75f, Math.Max(0f, shieldPierce));
+            float pierced = rawDamage * clampedPierce;
+            float normal = Math.Max(0f, rawDamage - pierced);
+
+            bool hadShield = Shield >= 5f;
+            float dmg = pierced;
+            if (Shield > 0f && normal > 0f)
             {
-                float absorbed = Math.Min(Shield, dmg);
+                float absorbed = Math.Min(Shield, normal);
                 Shield -= absorbed;
-                dmg -= absorbed;
+                dmg += (normal - absorbed);
             }
+            else
+            {
+                dmg += normal;
+            }
+
+            if (hadShield && Shield <= 0.01f && rawDamage > 0f)
+            {
+                float refDmg = attacker != null ? attacker.BaseDamage : rawDamage * 0.5f;
+                dmg += refDmg * breakBonusRatio;
+                WeakenRatio = Math.Max(WeakenRatio, breakWeakenRatio);
+                WeakenTurns = Math.Max(WeakenTurns, 1);
+            }
+
             if (dmg > 0f)
             {
                 if (dmg > Hp) LastOverkill = dmg - Hp;
@@ -328,12 +398,15 @@ public static class CombatSimulator
                 if (round > 1) player.DecayWaveBuffs(cfg.WaveBuffDecayRate);
 
                 int completed = round - 1;
-                float hpMult = 1f + completed * 0.14f;
-                float dmgMult = 1f + completed * 0.08f;
-                float shdMult = 1f + completed * 0.10f;
+                float hpMult = 1f + completed * cfg.EndlessHpIncrementPerRound;
+                float dmgMult = 1f + completed * cfg.EndlessDamageIncrementPerRound;
+                float shdMult = 1f + completed * cfg.EndlessShieldIncrementPerRound;
+                float sunder = round >= cfg.EndlessSunderStartRound
+                    ? Math.Min(cfg.EndlessSunderMaxRatio, (round - cfg.EndlessSunderStartRound + 1) * cfg.EndlessSunderPerRound)
+                    : 0f;
 
                 List<SimUnit> enemies = BuildEndlessWaveEnemies(sortedPool, bossSO, round, hpMult, dmgMult, shdMult, rng);
-                bool won = SimulateWave(player, enemies, cfg, rng, ref dummyTurns);
+                bool won = SimulateWave(player, enemies, cfg, rng, ref dummyTurns, sunder);
                 if (!won) break;
 
                 cleared = round;
@@ -365,7 +438,7 @@ public static class CombatSimulator
         };
     }
 
-    private static bool SimulateWave(SimUnit player, List<SimUnit> enemies, SimConfig cfg, System.Random rng, ref int turnCounter)
+    private static bool SimulateWave(SimUnit player, List<SimUnit> enemies, SimConfig cfg, System.Random rng, ref int turnCounter, float enemySunder = 0f)
     {
         int rotationIdx = 0;
         for (int turn = 1; turn <= 80; turn++)
@@ -374,12 +447,12 @@ public static class CombatSimulator
 
             // 1. Lượt Player
             if (turn > 1) player.TickTurn(cfg.ShieldTurnDecayRate);
-            SimulateBoardMove(player, enemies, true, cfg, rng);
+            SimulateBoardMove(player, enemies, null, true, cfg, rng, 0f);
 
             enemies.RemoveAll(e => e.IsDead);
             if (enemies.Count == 0) return true;
 
-            // 2. Lượt Enemy (luân phiên chủ công + hỗ trợ)
+            // 2. Lượt Enemy (luân phiên chủ công + Mana/Skill + hỗ trợ + Endless Sunder)
             if (turn > 1)
             {
                 for (int i = 0; i < enemies.Count; i++) enemies[i].TickTurn(cfg.ShieldTurnDecayRate);
@@ -388,20 +461,20 @@ public static class CombatSimulator
             rotationIdx = rotationIdx % enemies.Count;
             SimUnit acting = enemies[rotationIdx];
             List<SimUnit> playerTargetList = new List<SimUnit> { player };
-            SimulateBoardMove(acting, playerTargetList, false, cfg, rng);
+            SimUnit skillCaster = SimulateBoardMove(acting, playerTargetList, enemies, false, cfg, rng, enemySunder);
             acting.SupportCooldown = acting.MaxSupportCooldown;
 
             if (player.IsDead) return false;
 
             for (int i = 0; i < enemies.Count; i++)
             {
-                if (enemies[i] == acting || enemies[i].IsDead) continue;
+                if (enemies[i] == acting || enemies[i] == skillCaster || enemies[i].IsDead) continue;
                 enemies[i].SupportCooldown--;
                 if (enemies[i].SupportCooldown <= 0)
                 {
                     enemies[i].SupportCooldown = enemies[i].MaxSupportCooldown;
                     float supDmg = enemies[i].RollAttackDamage(cfg.SupportStrikeMultiplier, rng);
-                    player.TakeDamage(supDmg, rng);
+                    player.TakeDamage(supDmg, rng, enemies[i], enemySunder, cfg.ShieldBreakBonusDamageRatio, cfg.ShieldBreakWeakenRatio);
                     if (player.IsDead) return false;
                 }
             }
@@ -411,20 +484,25 @@ public static class CombatSimulator
         return false;
     }
 
-    private static void SimulateBoardMove(SimUnit actor, List<SimUnit> targets, bool isPlayer, SimConfig cfg, System.Random rng)
+    private static SimUnit SimulateBoardMove(SimUnit actor, List<SimUnit> targets, List<SimUnit> allies, bool isPlayer, SimConfig cfg, System.Random rng, float enemySunder)
     {
-        // Mô phỏng nước đi có chủ đích (ưu tiên Damage hoặc Heal khi thấp máu) + 0-3 nhịp cascade trên bàn 8x8 (2/7 Damage)
         float hpPct = actor.Hp / Math.Max(1f, actor.MaxHp);
         GemType primaryGem;
 
+        SimUnit livingBoss = allies != null ? allies.Find(a => !a.IsDead && a.IsBoss) : null;
+        bool manaPriority = (actor.Mana >= 65f) || (livingBoss != null && livingBoss.Mana >= 65f);
+
         if (hpPct < 0.45f && rng.NextDouble() < 0.55)
             primaryGem = rng.NextDouble() < 0.6 ? GemType.Health : GemType.Shield;
-        else if (rng.NextDouble() < (isPlayer ? 0.68 : 0.60))
+        else if (manaPriority && rng.NextDouble() < 0.52)
+            primaryGem = GemType.Mana;
+        else if (rng.NextDouble() < (isPlayer ? 0.58 : 0.55))
             primaryGem = GemType.Damage;
+        else if (rng.NextDouble() < 0.35)
+            primaryGem = GemType.Mana;
         else
             primaryGem = RollWeightedGem(rng);
 
-        // Xác suất Match-3 (78%), Match-4 (16%), Match-5+ (6%)
         double sizeRoll = rng.NextDouble();
         int primaryCount = sizeRoll < 0.78 ? 3 : (sizeRoll < 0.94 ? 4 : 5);
 
@@ -435,8 +513,11 @@ public static class CombatSimulator
         else if (cascRoll < 0.49) cascades = 4;
 
         float turnDamage = 0f;
-        float turnHeal = 0f;
-        float turnShield = 0f;
+        float turnHealFlat = 0f;
+        float turnHealPct = 0f;
+        float turnShieldFlat = 0f;
+        float turnShieldPct = 0f;
+        float turnMana = 0f;
         float turnCrit = 0f;
         float turnCdmg = 0f;
         float turnDodge = 0f;
@@ -460,23 +541,35 @@ public static class CombatSimulator
                 if (gCount > maxDamageMatch) maxDamageMatch = gCount;
             }
 
-            AccumulateGem(gType, mult, actor.MaxHp, ref turnDamage, ref turnHeal, ref turnShield, ref turnCrit, ref turnCdmg, ref turnDodge);
+            AccumulateGem(gType, mult, cfg.CritGemBonusCritDamage, ref turnDamage, ref turnHealFlat, ref turnHealPct, ref turnShieldFlat, ref turnShieldPct, ref turnMana, ref turnCrit, ref turnCdmg, ref turnDodge);
 
-            // Ngọc nổ lan cho Match-4 (+4 viên) hoặc Match-5+ (+9 viên)
             int extraGems = gCount == 4 ? 4 : (gCount >= 5 ? 9 : 0);
             for (int e = 0; e < extraGems; e++)
             {
                 GemType extraType = RollWeightedGem(rng);
-                AccumulateGem(extraType, cfg.ExtraBlastGemFactor * falloff, actor.MaxHp, ref turnDamage, ref turnHeal, ref turnShield, ref turnCrit, ref turnCdmg, ref turnDodge);
+                AccumulateGem(extraType, cfg.ExtraBlastGemFactor * falloff, cfg.CritGemBonusCritDamage, ref turnDamage, ref turnHealFlat, ref turnHealPct, ref turnShieldFlat, ref turnShieldPct, ref turnMana, ref turnCrit, ref turnCdmg, ref turnDodge);
             }
         }
 
         float comboMult = Math.Min(cfg.MaxComboMultiplier, 1f + Math.Max(0, matchGroups - 1) * cfg.ComboBonusPerMatch);
         float gemMult = isPlayer ? actor.GemMultiplier : 1f;
+        float maxHpPctScale = 1f + Math.Max(0f, gemMult - 1f) * cfg.GemMaxHpScaleWeight;
 
-        if (turnHeal > 0f) actor.Heal(turnHeal * comboMult * gemMult);
-        if (turnShield > 0f) actor.AddShield(turnShield * comboMult * gemMult);
+        if (turnHealFlat > 0f || turnHealPct > 0f)
+            actor.Heal((turnHealFlat * gemMult + actor.MaxHp * turnHealPct * maxHpPctScale) * comboMult);
+        if (turnShieldFlat > 0f || turnShieldPct > 0f)
+            actor.AddShield((turnShieldFlat * gemMult + actor.MaxHp * turnShieldPct * maxHpPctScale) * comboMult);
         if (isPlayer && maxAnyMatch >= 4 && actor.Match4BonusHeal > 0f) actor.Heal(actor.Match4BonusHeal);
+
+        if (turnMana > 0f)
+        {
+            float gained = turnMana * comboMult;
+            actor.AddMana(gained);
+            if (!isPlayer && !actor.IsBoss && livingBoss != null)
+            {
+                livingBoss.AddMana(gained * cfg.BossMinionManaShareRatio);
+            }
+        }
 
         if (turnCrit > 0f)
         {
@@ -494,37 +587,129 @@ public static class CombatSimulator
             if (over > 0f) actor.AddShield((over / 3f) * actor.MaxHp * 0.05f);
         }
 
-        // Chọn mục tiêu thấp máu nhất (focus fire chiến thuật)
-        SimUnit target = null;
-        for (int i = 0; i < targets.Count; i++)
-        {
-            if (targets[i].IsDead) continue;
-            if (target == null || targets[i].Hp < target.Hp) target = targets[i];
-        }
-        if (target == null) return;
+        SimUnit target = FindLowestHpLivingTarget(targets);
+        if (target == null) return null;
 
-        if (turnDamage > 0f)
+        if (isPlayer)
         {
-            float rawDmg = actor.RollAttackDamage(turnDamage * comboMult * gemMult, rng);
-            target.TakeDamage(rawDmg, rng);
-
-            if (isPlayer && (damageGroups >= 2 || maxDamageMatch >= 4) && target.IsDead && target.LastOverkill >= 1f)
+            if (turnDamage > 0f)
             {
-                float cleave = target.LastOverkill * cfg.OverkillCleaveRatio;
-                for (int i = 0; i < targets.Count; i++)
+                float rawDmg = actor.RollAttackDamage(turnDamage * comboMult * gemMult, rng);
+                target.TakeDamage(rawDmg, rng, actor, 0f, cfg.ShieldBreakBonusDamageRatio, cfg.ShieldBreakWeakenRatio);
+
+                if ((damageGroups >= 2 || maxDamageMatch >= 4) && target.IsDead && target.LastOverkill >= 1f)
                 {
-                    if (!targets[i].IsDead && targets[i] != target)
+                    ApplySimOverkillCleave(target, targets, cfg.OverkillCleaveRatio, rng);
+                }
+            }
+
+            if (actor.Mana >= 99.99f)
+            {
+                List<SimUnit> living = targets.FindAll(u => !u.IsDead);
+                if (living.Count > 0)
+                {
+                    actor.Mana = 0f;
+                    // Chọn thông minh trong sim: >= 2 quái sống dùng Whirlwind AOE, 1 quái dùng Aegis Single
+                    if (living.Count >= 2)
                     {
-                        targets[i].TakeDamage(cleave, rng);
-                        break;
+                        actor.AddShield(actor.MaxHp * cfg.WhirlwindShieldPercent);
+                        for (int i = 0; i < living.Count; i++)
+                        {
+                            float aoeDmg = actor.RollAttackDamage(cfg.WhirlwindDamageMultiplier * gemMult, rng);
+                            living[i].TakeDamage(aoeDmg, rng, actor, 0f, cfg.ShieldBreakBonusDamageRatio, cfg.ShieldBreakWeakenRatio);
+                        }
+                    }
+                    else
+                    {
+                        SimUnit skillTarget = living[0];
+                        actor.AddShield(actor.MaxHp * cfg.PlayerSkillShieldPercent);
+                        float skillDmg = actor.RollAttackDamage(cfg.PlayerSkillDamageMultiplier * gemMult, rng);
+                        skillTarget.TakeDamage(skillDmg, rng, actor, 0f, cfg.ShieldBreakBonusDamageRatio, cfg.ShieldBreakWeakenRatio);
+                        if (skillTarget.IsDead && skillTarget.LastOverkill >= 1f)
+                        {
+                            ApplySimOverkillCleave(skillTarget, targets, 1.0f, rng);
+                        }
                     }
                 }
             }
+            return null;
         }
-        else if (!isPlayer && cfg.EnemyBasicFallbackMultiplier > 0f)
+        else
         {
-            float fallbackDmg = actor.RollAttackDamage(cfg.EnemyBasicFallbackMultiplier, rng);
-            target.TakeDamage(fallbackDmg, rng);
+            SimUnit skillCaster = null;
+            if (actor.Mana >= 99.99f) skillCaster = actor;
+            else if (livingBoss != null && livingBoss.Mana >= 99.99f) skillCaster = livingBoss;
+
+            bool skillFired = false;
+            if (skillCaster != null && !target.IsDead)
+            {
+                skillFired = true;
+                skillCaster.Mana = 0f;
+                if (skillCaster.IsBoss)
+                {
+                    skillCaster.AddShield(skillCaster.MaxHp * cfg.BossSkillShieldPercent);
+                    float bossDmg = skillCaster.RollAttackDamage(cfg.BossSkillDamageMultiplier, rng);
+                    target.TakeDamage(bossDmg, rng, skillCaster, enemySunder, cfg.ShieldBreakBonusDamageRatio, cfg.ShieldBreakWeakenRatio);
+                }
+                else
+                {
+                    float eSkillDmg = skillCaster.RollAttackDamage(cfg.EnemySkillDamageMultiplier, rng);
+                    target.TakeDamage(eSkillDmg, rng, skillCaster, enemySunder, cfg.ShieldBreakBonusDamageRatio, cfg.ShieldBreakWeakenRatio);
+                }
+            }
+
+            if (!target.IsDead && actor != skillCaster)
+            {
+                if (turnDamage > 0f)
+                {
+                    float rawDmg = actor.RollAttackDamage(turnDamage * comboMult, rng);
+                    target.TakeDamage(rawDmg, rng, actor, enemySunder, cfg.ShieldBreakBonusDamageRatio, cfg.ShieldBreakWeakenRatio);
+                }
+                else if (!skillFired && cfg.EnemyBasicFallbackMultiplier > 0f)
+                {
+                    float fallbackDmg = actor.RollAttackDamage(cfg.EnemyBasicFallbackMultiplier, rng);
+                    target.TakeDamage(fallbackDmg, rng, actor, enemySunder, cfg.ShieldBreakBonusDamageRatio, cfg.ShieldBreakWeakenRatio);
+                }
+            }
+
+            return skillCaster;
+        }
+    }
+
+    private static SimUnit FindLowestHpLivingTarget(List<SimUnit> targets)
+    {
+        SimUnit best = null;
+        for (int i = 0; i < targets.Count; i++)
+        {
+            if (targets[i].IsDead) continue;
+            if (best == null || targets[i].Hp < best.Hp) best = targets[i];
+        }
+        return best;
+    }
+
+    private static void ApplySimOverkillCleave(SimUnit killed, List<SimUnit> targets, float ratio, System.Random rng)
+    {
+        float cleave = killed.LastOverkill * ratio;
+        SimUnit prev = killed;
+        for (int hop = 0; hop < 2 && cleave >= 1f; hop++)
+        {
+            SimUnit next = null;
+            for (int i = 0; i < targets.Count; i++)
+            {
+                if (!targets[i].IsDead && targets[i] != prev)
+                {
+                    next = targets[i];
+                    break;
+                }
+            }
+            if (next == null) break;
+            next.TakeDamage(cleave, rng);
+            if (next.IsDead && next.LastOverkill >= 1f)
+            {
+                prev = next;
+                cleave = next.LastOverkill * ratio;
+            }
+            else break;
         }
     }
 
@@ -536,17 +721,20 @@ public static class CombatSimulator
         if (roll == 2) return GemType.Health;
         if (roll == 3) return GemType.Shield;
         if (roll == 4) return GemType.CritRate;
-        if (roll == 5) return GemType.CritDamage;
+        if (roll == 5) return GemType.Mana;
         return GemType.Dodge;
     }
 
     private static void AccumulateGem(
         GemType type,
         float mult,
-        float actorMaxHp,
+        float critBonusCdmg,
         ref float dmg,
-        ref float heal,
-        ref float shield,
+        ref float healFlat,
+        ref float healPct,
+        ref float shieldFlat,
+        ref float shieldPct,
+        ref float mana,
         ref float crit,
         ref float cdmg,
         ref float dodge)
@@ -554,10 +742,19 @@ public static class CombatSimulator
         switch (type)
         {
             case GemType.Damage: dmg += 1f * mult; break;
-            case GemType.Health: heal += (5f + actorMaxHp * 0.08f) * mult; break;
-            case GemType.Shield: shield += (6f + actorMaxHp * 0.10f) * mult; break;
-            case GemType.CritRate: crit += 5f * mult; break;
-            case GemType.CritDamage: cdmg += 10f * mult; break;
+            case GemType.Health:
+                healFlat += 5f * mult;
+                healPct += 0.08f * mult;
+                break;
+            case GemType.Shield:
+                shieldFlat += 6f * mult;
+                shieldPct += 0.10f * mult;
+                break;
+            case GemType.Mana: mana += 35f * mult; break;
+            case GemType.CritRate:
+                crit += 5f * mult;
+                cdmg += critBonusCdmg * mult;
+                break;
             case GemType.Dodge: dodge += 3f * mult; break;
         }
     }
@@ -579,17 +776,21 @@ public static class CombatSimulator
 
         float gemMult = 1f + cfg.GemTalentLevel * 0.05f;
         float startShield = 0f;
+        float startMana = 0f;
         float m4Heal = 0f;
 
         int[] presetIds = null;
         int presetLv = 1;
         if (cfg.GearPreset == SimGearPreset.StarterIronSword) { presetIds = new[] { 0 }; presetLv = 1; }
-        else if (cfg.GearPreset == SimGearPreset.MidGameRareSet) { presetIds = new[] { 0, 2, 5, 7, 8, 10 }; presetLv = 2; }
-        else if (cfg.GearPreset == SimGearPreset.FullEpicMaxed) { presetIds = new[] { 1, 3, 5, 7, 9, 11 }; presetLv = 5; }
+        else if (cfg.GearPreset == SimGearPreset.MidGameFrostRareSet) { presetIds = new[] { 6, 7, 8, 9, 10, 11 }; presetLv = 2; }
+        else if (cfg.GearPreset == SimGearPreset.FullPaladinEpicMaxed) { presetIds = new[] { 12, 13, 14, 15, 16, 17 }; presetLv = 5; }
+        else if (cfg.GearPreset == SimGearPreset.FullDragonSTierMaxed) { presetIds = new[] { 18, 19, 20, 21, 22, 23 }; presetLv = 5; }
 
         if (presetIds != null)
         {
             float scale = MetaProgressionSystem.GetEquipmentLevelScale(presetLv);
+            float startShieldScale = 1f + (presetLv - 1) * 0.10f;
+            int[] setCounts = new int[4];
             for (int i = 0; i < presetIds.Length; i++)
             {
                 EquipmentDefinition eq = MetaProgressionSystem.Equipments[presetIds[i]];
@@ -599,9 +800,24 @@ public static class CombatSimulator
                 crit += eq.CritRate * scale;
                 cdmg += eq.CritDamage * scale;
                 dodge += eq.Dodge * scale;
-                startShield += eq.StartBattleShield * scale;
+                startShield += eq.StartBattleShield * startShieldScale;
+                startMana += eq.StartBattleMana;
                 m4Heal += eq.Match4BonusHeal * scale;
+                setCounts[(int)eq.SetType]++;
             }
+
+            PlayerMetaBonuses setBonus = new PlayerMetaBonuses();
+            MetaProgressionSystem.ApplySetBonuses(setCounts, ref setBonus);
+            maxHp += setBonus.MaxHealth;
+            shield += setBonus.Shield;
+            dmg += setBonus.Damage;
+            crit += setBonus.CritRate;
+            cdmg += setBonus.CritDamage;
+            dodge += setBonus.Dodge;
+            startShield += setBonus.StartBattleShield;
+            startMana += setBonus.StartBattleMana;
+            m4Heal += setBonus.Match4BonusHeal;
+            gemMult += setBonus.GemPowerBonusPercent;
         }
 
         SimUnit u = new SimUnit
@@ -609,6 +825,7 @@ public static class CombatSimulator
             MaxHp = maxHp,
             Hp = maxHp,
             Shield = Math.Min(maxHp * 0.5f, shield + startShield),
+            Mana = Math.Min(100f, startMana),
             BaseDamage = dmg,
             BaseCritRate = Math.Min(60f, crit),
             BaseCritDamage = Math.Min(140f, cdmg),
@@ -646,16 +863,16 @@ public static class CombatSimulator
         {
             for (int i = 0; i < Math.Max(0, count - 1); i++)
             {
-                list.Add(CreateEnemyUnit(pool[rng.Next(0, pool.Count)], hpMult, dmgMult, shdMult, i));
+                list.Add(CreateEnemyUnit(pool[rng.Next(0, pool.Count)], hpMult, dmgMult, shdMult, i, false));
             }
             CharacterInfoSO boss = cfg.BossEnemy != null ? cfg.BossEnemy : pool[pool.Count - 1];
-            list.Add(CreateEnemyUnit(boss, hpMult, dmgMult, shdMult, Math.Max(0, count - 1)));
+            list.Add(CreateEnemyUnit(boss, hpMult, dmgMult, shdMult, Math.Max(0, count - 1), true));
         }
         else
         {
             for (int i = 0; i < count; i++)
             {
-                list.Add(CreateEnemyUnit(pool[rng.Next(0, pool.Count)], hpMult, dmgMult, shdMult, i));
+                list.Add(CreateEnemyUnit(pool[rng.Next(0, pool.Count)], hpMult, dmgMult, shdMult, i, false));
             }
         }
         return list;
@@ -677,8 +894,8 @@ public static class CombatSimulator
         {
             int minions = Math.Min(2, 1 + round / 10);
             for (int i = 0; i < minions; i++)
-                list.Add(CreateEnemyUnit(sortedPool[rng.Next(0, sortedPool.Count)], hpMult, dmgMult, shdMult, i));
-            list.Add(CreateEnemyUnit(bossSO != null ? bossSO : sortedPool[sortedPool.Count - 1], hpMult, dmgMult, shdMult, minions));
+                list.Add(CreateEnemyUnit(sortedPool[rng.Next(0, sortedPool.Count)], hpMult, dmgMult, shdMult, i, false));
+            list.Add(CreateEnemyUnit(bossSO != null ? bossSO : sortedPool[sortedPool.Count - 1], hpMult, dmgMult, shdMult, minions, true));
             return list;
         }
 
@@ -687,12 +904,12 @@ public static class CombatSimulator
         int maxExcl = (round <= 2) ? Math.Min(2, sortedPool.Count) : sortedPool.Count;
 
         for (int i = 0; i < count; i++)
-            list.Add(CreateEnemyUnit(sortedPool[rng.Next(minIdx, maxExcl)], hpMult, dmgMult, shdMult, i));
+            list.Add(CreateEnemyUnit(sortedPool[rng.Next(minIdx, maxExcl)], hpMult, dmgMult, shdMult, i, false));
 
         return list;
     }
 
-    private static SimUnit CreateEnemyUnit(CharacterInfoSO so, float hpMult, float dmgMult, float shdMult, int idx)
+    private static SimUnit CreateEnemyUnit(CharacterInfoSO so, float hpMult, float dmgMult, float shdMult, int idx, bool isBoss)
     {
         int cd = idx == 0 ? 2 : 2 + (idx - 1);
         SimUnit u = new SimUnit
@@ -700,6 +917,8 @@ public static class CombatSimulator
             MaxHp = so.maxHealth * hpMult,
             Hp = so.maxHealth * hpMult,
             Shield = so.baseShield * shdMult,
+            Mana = 0f,
+            IsBoss = isBoss,
             BaseDamage = so.baseDamage * dmgMult,
             BaseCritRate = so.baseCritRate,
             BaseCritDamage = so.baseCritDamage,

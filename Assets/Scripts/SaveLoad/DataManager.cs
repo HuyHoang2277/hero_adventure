@@ -29,6 +29,14 @@ public class DataManager : Singleton<DataManager>
 }
 
 [System.Serializable]
+public struct EquipmentInstance
+{
+    public int uid;
+    public int itemId;
+    public int level;
+}
+
+[System.Serializable]
 public class SecureGameData
 {
     [SerializeField] private float _musicVolume = 0.5f;
@@ -43,7 +51,7 @@ public class SecureGameData
     [SerializeField] private int _maxUnlockedLevel = 1;
     [SerializeField] private int[] _levelStars = new int[100];
 
-    [Header("Meta Progression (Phase 3)")]
+    [Header("Meta Progression (Legacy Fields for Migration)")]
     [SerializeField] private int _bestEndlessRound = 0;
     [SerializeField] private int[] _talentLevels = new int[3];
     [SerializeField] private int[] _ownedEquipmentLevels = new int[12];
@@ -51,15 +59,40 @@ public class SecureGameData
     [SerializeField] private int _claimedRewardMask = 0;
     [SerializeField] private bool _starterGearGranted = false;
 
+    [Header("Equipment Bag (24 Separate Instance Slots)")]
+    [SerializeField] private List<EquipmentInstance> _inventoryItems = new List<EquipmentInstance>();
+    [SerializeField] private int[] _equippedInstanceUids = new int[6] { -1, -1, -1, -1, -1, -1 };
+    [SerializeField] private int _nextEquipmentUid = 1;
+    [SerializeField] private bool _migratedToInstanceBag = false;
+    [SerializeField] private int _diamondChestPity = 0;
+
     public const int TALENT_COUNT = 3;
-    public const int EQUIPMENT_COUNT = 12;
+    public const int EQUIPMENT_COUNT = 24;
     public const int EQUIPMENT_SLOT_COUNT = 6;
+    public const int MAX_BAG_CAPACITY = 24;
+
+    // Ánh xạ 12 ID trang bị cũ sang 24 ID mới (Iron=0..5, Frost=6..11, Paladin=12..17, Dragon=18..23)
+    private static readonly int[] LegacyToNewItemIdMap = new int[12]
+    {
+        0,  // 0: Iron Sword -> Iron Sword
+        18, // 1: Dragon Blade -> Dragonflame Sword
+        1,  // 2: Leather Vest -> Iron Plate
+        13, // 3: Knight Plate -> Paladin Plate
+        2,  // 4: Scout Helm -> Iron Helm
+        14, // 5: Paladin Crown -> Paladin Crown
+        3,  // 6: Swift Boots -> Iron Greaves
+        9,  // 7: Wind Greaves -> Frost Greaves
+        4,  // 8: Ruby Ring -> Silver Ring
+        22, // 9: Phoenix Ring -> Phoenix Ring
+        11, // 10: Guard Charm -> Frost Pendant
+        17  // 11: Star Amulet -> Star Amulet
+    };
 
     #region CONST
     private const float DEFAULT_MUSIC_VOLUME = 0.5f;
     private const float DEFAULT_SOUND_VOLUME = 0.5f;
     private const bool DEFAULT_VIBRATION = true;
-    
+
     private const int DEFAULT_GOLD = 0;
     private const int DEFAULT_DIAMOND = 0;
     private const int DEFAULT_PLAYER_LEVEL = 1;
@@ -70,7 +103,7 @@ public class SecureGameData
     #region PROPERTIES
     public float MusicVolume
     {
-        get { return _musicVolume; } 
+        get { return _musicVolume; }
         set { _musicVolume = value; }
     }
 
@@ -92,7 +125,19 @@ public class SecureGameData
     public int CurrentExp { get => _currentExp; set => _currentExp = value; }
     public int MaxUnlockedLevel { get => _maxUnlockedLevel; set => _maxUnlockedLevel = value; }
     public int BestEndlessRound { get => _bestEndlessRound; set => _bestEndlessRound = value; }
+    public int DiamondChestPity { get => _diamondChestPity; set => _diamondChestPity = Mathf.Max(0, value); }
 
+    public int BagCount => _inventoryItems != null ? _inventoryItems.Count : 0;
+    public int FreeBagSlots => Mathf.Max(0, MAX_BAG_CAPACITY - BagCount);
+    public bool IsBagFull => FreeBagSlots <= 0;
+    public IReadOnlyList<EquipmentInstance> InventoryItems
+    {
+        get
+        {
+            if (_inventoryItems == null) _inventoryItems = new List<EquipmentInstance>();
+            return _inventoryItems;
+        }
+    }
     #endregion
 
     #region SAVE/LOAD
@@ -137,10 +182,18 @@ public class SecureGameData
         this._starterGearGranted = other._starterGearGranted;
 
         this._talentLevels = NormalizeIntArray(other._talentLevels, TALENT_COUNT, 0);
-        this._ownedEquipmentLevels = NormalizeIntArray(other._ownedEquipmentLevels, EQUIPMENT_COUNT, 0);
+        this._ownedEquipmentLevels = NormalizeIntArray(other._ownedEquipmentLevels, 12, 0);
         this._equippedItemIds = NormalizeIntArray(other._equippedItemIds, EQUIPMENT_SLOT_COUNT, -1);
 
-        EnsureStarterGear();
+        this._inventoryItems = other._inventoryItems != null
+            ? new List<EquipmentInstance>(other._inventoryItems)
+            : new List<EquipmentInstance>();
+        this._equippedInstanceUids = NormalizeIntArray(other._equippedInstanceUids, EQUIPMENT_SLOT_COUNT, -1);
+        this._nextEquipmentUid = Mathf.Max(1, other._nextEquipmentUid);
+        this._migratedToInstanceBag = other._migratedToInstanceBag;
+        this._diamondChestPity = Mathf.Max(0, other._diamondChestPity);
+
+        EnsureInstanceBagMigratedAndValid();
     }
 
     private static int[] NormalizeIntArray(int[] source, int targetLength, int defaultValue)
@@ -155,15 +208,96 @@ public class SecureGameData
         return result;
     }
 
+    public void EnsureInstanceBagMigratedAndValid()
+    {
+        if (_inventoryItems == null) _inventoryItems = new List<EquipmentInstance>();
+        if (_equippedInstanceUids == null || _equippedInstanceUids.Length != EQUIPMENT_SLOT_COUNT)
+        {
+            _equippedInstanceUids = NormalizeIntArray(_equippedInstanceUids, EQUIPMENT_SLOT_COUNT, -1);
+        }
+
+        if (!_migratedToInstanceBag)
+        {
+            _migratedToInstanceBag = true;
+            _inventoryItems.Clear();
+            _nextEquipmentUid = 1;
+            for (int s = 0; s < EQUIPMENT_SLOT_COUNT; s++) _equippedInstanceUids[s] = -1;
+
+            // Chuyển đổi an toàn toàn bộ trang bị đã sở hữu từ bản save cũ sang từng ô rời
+            Dictionary<int, int> oldIdToNewUid = new Dictionary<int, int>();
+            if (_ownedEquipmentLevels != null)
+            {
+                for (int oldId = 0; oldId < _ownedEquipmentLevels.Length && oldId < LegacyToNewItemIdMap.Length; oldId++)
+                {
+                    int lv = _ownedEquipmentLevels[oldId];
+                    if (lv <= 0 || _inventoryItems.Count >= MAX_BAG_CAPACITY) continue;
+
+                    int mappedId = LegacyToNewItemIdMap[oldId];
+                    int uid = _nextEquipmentUid++;
+                    _inventoryItems.Add(new EquipmentInstance
+                    {
+                        uid = uid,
+                        itemId = mappedId,
+                        level = Mathf.Clamp(lv, 1, MetaProgressionSystem.MAX_EQUIPMENT_LEVEL)
+                    });
+                    oldIdToNewUid[oldId] = uid;
+                }
+            }
+
+            if (_equippedItemIds != null)
+            {
+                for (int slot = 0; slot < EQUIPMENT_SLOT_COUNT && slot < _equippedItemIds.Length; slot++)
+                {
+                    int oldEquippedId = _equippedItemIds[slot];
+                    if (oldEquippedId >= 0 && oldIdToNewUid.TryGetValue(oldEquippedId, out int migratedUid))
+                    {
+                        _equippedInstanceUids[slot] = migratedUid;
+                    }
+                }
+            }
+        }
+
+        // Lọc các phần tử lỗi/hết hạn và đồng bộ _nextEquipmentUid
+        int maxUidSeen = 0;
+        for (int i = _inventoryItems.Count - 1; i >= 0; i--)
+        {
+            EquipmentInstance inst = _inventoryItems[i];
+            if (inst.uid <= 0 || inst.itemId < 0 || inst.itemId >= EQUIPMENT_COUNT || inst.level <= 0)
+            {
+                _inventoryItems.RemoveAt(i);
+                continue;
+            }
+            if (inst.uid > maxUidSeen) maxUidSeen = inst.uid;
+        }
+        if (_inventoryItems.Count > MAX_BAG_CAPACITY)
+        {
+            _inventoryItems.RemoveRange(MAX_BAG_CAPACITY, _inventoryItems.Count - MAX_BAG_CAPACITY);
+        }
+        if (_nextEquipmentUid <= maxUidSeen) _nextEquipmentUid = maxUidSeen + 1;
+
+        // Xóa tham chiếu ô đang mặc nếu instance không còn tồn tại trong túi
+        for (int slot = 0; slot < EQUIPMENT_SLOT_COUNT; slot++)
+        {
+            int uid = _equippedInstanceUids[slot];
+            if (uid < 0) continue;
+            if (!TryGetEquipmentInstance(uid, out EquipmentInstance inst) ||
+                (int)MetaProgressionSystem.Equipments[inst.itemId].Slot != slot)
+            {
+                _equippedInstanceUids[slot] = -1;
+            }
+        }
+
+        EnsureStarterGear();
+    }
+
     private void EnsureStarterGear()
     {
         if (!_starterGearGranted)
         {
             _starterGearGranted = true;
-            // Tặng sẵn 1 thanh Kiếm Sắt cấp 1 trong kho để người chơi làm quen ngay với tab Trang Bị
-            if (_ownedEquipmentLevels[0] <= 0)
+            if (_inventoryItems.Count == 0)
             {
-                _ownedEquipmentLevels[0] = 1;
+                AddEquipmentInstance(0, 1, saveAndNotify: false);
             }
         }
     }
@@ -189,17 +323,24 @@ public class SecureGameData
 
         _bestEndlessRound = 0;
         _talentLevels = new int[TALENT_COUNT];
-        _ownedEquipmentLevels = new int[EQUIPMENT_COUNT];
+        _ownedEquipmentLevels = new int[12];
         _equippedItemIds = new int[EQUIPMENT_SLOT_COUNT] { -1, -1, -1, -1, -1, -1 };
         _claimedRewardMask = 0;
         _starterGearGranted = false;
+
+        _inventoryItems = new List<EquipmentInstance>();
+        _equippedInstanceUids = new int[EQUIPMENT_SLOT_COUNT] { -1, -1, -1, -1, -1, -1 };
+        _nextEquipmentUid = 1;
+        _migratedToInstanceBag = true;
+        _diamondChestPity = 0;
+
         EnsureStarterGear();
     }
 
     #endregion
 
     #region LOGIC PROGRESSION
-    
+
     public void AddResources(int addGold, int addDiamond, int addExp)
     {
         _gold = Mathf.Max(0, _gold + addGold);
@@ -268,36 +409,154 @@ public class SecureGameData
         ObserverManager<EventID>.PostEvent(EventID.OnMetaProgressionChanged);
     }
 
-    public int GetEquipmentLevel(int itemId)
+    // ---- 24-Slot Instance Equipment Bag API (không cộng dồn bản sao) ----
+
+    public bool TryGetEquipmentInstance(int uid, out EquipmentInstance instance)
     {
-        if (_ownedEquipmentLevels == null) _ownedEquipmentLevels = new int[EQUIPMENT_COUNT];
-        if (itemId < 0 || itemId >= _ownedEquipmentLevels.Length) return 0;
-        return _ownedEquipmentLevels[itemId];
+        if (_inventoryItems != null && uid > 0)
+        {
+            for (int i = 0; i < _inventoryItems.Count; i++)
+            {
+                if (_inventoryItems[i].uid == uid)
+                {
+                    instance = _inventoryItems[i];
+                    return true;
+                }
+            }
+        }
+        instance = default;
+        return false;
     }
 
-    public void GrantOrUpgradeEquipment(int itemId, int maxLevel = 5)
+    public int AddEquipmentInstance(int itemId, int level = 1, bool saveAndNotify = true)
     {
-        if (_ownedEquipmentLevels == null) _ownedEquipmentLevels = new int[EQUIPMENT_COUNT];
-        if (itemId < 0 || itemId >= _ownedEquipmentLevels.Length) return;
-        _ownedEquipmentLevels[itemId] = Mathf.Clamp(_ownedEquipmentLevels[itemId] + 1, 1, maxLevel);
-        Save();
-        ObserverManager<EventID>.PostEvent(EventID.OnMetaProgressionChanged);
+        if (_inventoryItems == null) _inventoryItems = new List<EquipmentInstance>();
+        if (itemId < 0 || itemId >= EQUIPMENT_COUNT) return -1;
+        if (_inventoryItems.Count >= MAX_BAG_CAPACITY) return -1;
+
+        int uid = _nextEquipmentUid++;
+        _inventoryItems.Add(new EquipmentInstance
+        {
+            uid = uid,
+            itemId = itemId,
+            level = Mathf.Clamp(level, 1, MetaProgressionSystem.MAX_EQUIPMENT_LEVEL)
+        });
+
+        if (saveAndNotify)
+        {
+            Save();
+            ObserverManager<EventID>.PostEvent(EventID.OnMetaProgressionChanged);
+        }
+        return uid;
+    }
+
+    public bool RemoveEquipmentInstance(int uid, bool saveAndNotify = true)
+    {
+        if (_inventoryItems == null || uid <= 0) return false;
+
+        int foundIdx = -1;
+        for (int i = 0; i < _inventoryItems.Count; i++)
+        {
+            if (_inventoryItems[i].uid == uid)
+            {
+                foundIdx = i;
+                break;
+            }
+        }
+        if (foundIdx < 0) return false;
+
+        _inventoryItems.RemoveAt(foundIdx);
+
+        if (_equippedInstanceUids != null)
+        {
+            for (int s = 0; s < _equippedInstanceUids.Length; s++)
+            {
+                if (_equippedInstanceUids[s] == uid)
+                {
+                    _equippedInstanceUids[s] = -1;
+                }
+            }
+        }
+
+        if (saveAndNotify)
+        {
+            Save();
+            ObserverManager<EventID>.PostEvent(EventID.OnMetaProgressionChanged);
+        }
+        return true;
+    }
+
+    public bool SetEquipmentInstanceLevel(int uid, int newLevel, bool saveAndNotify = true)
+    {
+        if (_inventoryItems == null || uid <= 0) return false;
+        for (int i = 0; i < _inventoryItems.Count; i++)
+        {
+            if (_inventoryItems[i].uid == uid)
+            {
+                EquipmentInstance inst = _inventoryItems[i];
+                inst.level = Mathf.Clamp(newLevel, 1, MetaProgressionSystem.MAX_EQUIPMENT_LEVEL);
+                _inventoryItems[i] = inst;
+                if (saveAndNotify)
+                {
+                    Save();
+                    ObserverManager<EventID>.PostEvent(EventID.OnMetaProgressionChanged);
+                }
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public int GetEquippedInstanceUid(int slotIndex)
+    {
+        if (_equippedInstanceUids == null) _equippedInstanceUids = NormalizeIntArray(null, EQUIPMENT_SLOT_COUNT, -1);
+        if (slotIndex < 0 || slotIndex >= _equippedInstanceUids.Length) return -1;
+        return _equippedInstanceUids[slotIndex];
     }
 
     public int GetEquippedItemId(int slotIndex)
     {
-        if (_equippedItemIds == null) _equippedItemIds = NormalizeIntArray(null, EQUIPMENT_SLOT_COUNT, -1);
-        if (slotIndex < 0 || slotIndex >= _equippedItemIds.Length) return -1;
-        return _equippedItemIds[slotIndex];
+        int uid = GetEquippedInstanceUid(slotIndex);
+        if (uid > 0 && TryGetEquipmentInstance(uid, out EquipmentInstance inst))
+        {
+            return inst.itemId;
+        }
+        return -1;
     }
 
-    public void SetEquippedItemId(int slotIndex, int itemId)
+    public bool IsInstanceEquipped(int uid)
     {
-        if (_equippedItemIds == null) _equippedItemIds = NormalizeIntArray(null, EQUIPMENT_SLOT_COUNT, -1);
-        if (slotIndex < 0 || slotIndex >= _equippedItemIds.Length) return;
-        _equippedItemIds[slotIndex] = itemId;
-        Save();
-        ObserverManager<EventID>.PostEvent(EventID.OnMetaProgressionChanged);
+        if (uid <= 0 || _equippedInstanceUids == null) return false;
+        for (int i = 0; i < _equippedInstanceUids.Length; i++)
+        {
+            if (_equippedInstanceUids[i] == uid) return true;
+        }
+        return false;
+    }
+
+    public void SetEquippedInstanceUid(int slotIndex, int uid, bool saveAndNotify = true)
+    {
+        if (_equippedInstanceUids == null) _equippedInstanceUids = NormalizeIntArray(null, EQUIPMENT_SLOT_COUNT, -1);
+        if (slotIndex < 0 || slotIndex >= _equippedInstanceUids.Length) return;
+        _equippedInstanceUids[slotIndex] = uid;
+        if (saveAndNotify)
+        {
+            Save();
+            ObserverManager<EventID>.PostEvent(EventID.OnMetaProgressionChanged);
+        }
+    }
+
+    public int CountInstancesOfItem(int itemId, bool excludeEquipped = false)
+    {
+        if (_inventoryItems == null) return 0;
+        int count = 0;
+        for (int i = 0; i < _inventoryItems.Count; i++)
+        {
+            if (_inventoryItems[i].itemId != itemId) continue;
+            if (excludeEquipped && IsInstanceEquipped(_inventoryItems[i].uid)) continue;
+            count++;
+        }
+        return count;
     }
 
     public bool IsRewardClaimed(int milestoneIndex)

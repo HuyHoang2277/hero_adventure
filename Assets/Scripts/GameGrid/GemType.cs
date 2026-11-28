@@ -4,12 +4,12 @@ using UnityEngine;
 
 public enum GemType
 {
-    Damage,
-    Health,
-    Shield,
-    CritDamage,
-    CritRate,
-    Dodge
+    Damage = 0,
+    Health = 1,
+    Shield = 2,
+    Mana = 3,
+    CritRate = 4,
+    Dodge = 5
 }
 
 [CreateAssetMenu(fileName = "GemData", menuName = "ScriptableObjects/GemData")]

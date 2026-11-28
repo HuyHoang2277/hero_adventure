@@ -277,21 +277,46 @@ public class VictoryUI : MonoBehaviour
         if (chestRewardImg != null) chestRewardImg.gameObject.SetActive(false);
 
         List<int> amounts = rewardOverrides ?? BuildRewardAmounts(isLevel, previousStars, starsToShow);
+        BattleEquipmentDropResult equipDrop = default;
 
         if (DataManager.Instance != null && amounts.Count >= 3)
         {
+            bool isFirstClear = false;
+            LevelConfig cfg = GameModeManager.Instance?.CurrentLevelConfig;
+            if (isLevel && cfg != null)
+            {
+                isFirstClear = cfg.LevelID >= DataManager.Instance.GameData.MaxUnlockedLevel;
+            }
+
             DataManager.Instance.GameData.AddResources(amounts[0], amounts[1], amounts[2]);
 
             if (isLevel)
             {
-                LevelConfig cfg = GameModeManager.Instance?.CurrentLevelConfig;
                 if (cfg != null)
                 {
+                    equipDrop = MetaProgressionSystem.TryRollCampaignEquipmentDrop(
+                        DataManager.Instance.GameData,
+                        cfg.LevelID,
+                        cfg.IsBossLevel,
+                        isFirstClear,
+                        persist: false);
                     DataManager.Instance.GameData.UnlockNextLevel(cfg.LevelID);
                 }
             }
+            else
+            {
+                int clearedRounds = Mathf.Max(0, GetEndlessCurrentRound() - 1);
+                equipDrop = MetaProgressionSystem.TryRollEndlessEquipmentDrop(
+                    DataManager.Instance.GameData,
+                    clearedRounds,
+                    persist: false);
+            }
 
             DataManager.Instance.GameData.Save();
+            if (equipDrop.Dropped)
+            {
+                ObserverManager<EventID>.PostEvent(EventID.OnMetaProgressionChanged);
+            }
         }
 
         if (rewardPrefab != null && rewardContainer != null && amounts != null)
@@ -307,6 +332,23 @@ public class VictoryUI : MonoBehaviour
                 Sprite icon = (i < sprites.Length) ? sprites[i] : null;
                 newReward.Init(icon, amount);
                 newReward.PlayShowAnimation(_skipRequested ? 0.05f : 0.35f);
+
+                yield return WaitRealtimeOrSkip(rewardStagger);
+            }
+
+            if (equipDrop.Dropped && equipDrop.ItemId >= 0 && equipDrop.ItemId < MetaProgressionSystem.Equipments.Length)
+            {
+                EquipmentDefinition eq = MetaProgressionSystem.Equipments[equipDrop.ItemId];
+                RewardItem dropItem = Instantiate(rewardPrefab, rewardContainer);
+                Sprite eqIcon = MetaUIHelper.GetEquipmentIconSprite(equipDrop.ItemId);
+                string dropLabel = equipDrop.AutoSalvagedBagFull
+                    ? $"+{equipDrop.SalvageGold}G (FULL)"
+                    : eq.Name;
+                Color dropColor = equipDrop.AutoSalvagedBagFull
+                    ? MetaUIHelper.TextGold
+                    : MetaProgressionSystem.GetRarityColor(eq.Rarity);
+                dropItem.InitCustomLabel(eqIcon, dropLabel, dropColor);
+                dropItem.PlayShowAnimation(_skipRequested ? 0.05f : 0.35f);
 
                 yield return WaitRealtimeOrSkip(rewardStagger);
             }

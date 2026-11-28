@@ -15,6 +15,8 @@ public class BaseCharacter : MonoBehaviour
     protected float currentMaxHealth;
     protected float currentHealth;
     protected float currentShield;
+    protected float currentMana;
+    protected float maxMana = 100f;
     protected float currentDamage;
     protected float currentCritRate;
     protected float currentCritDamage;
@@ -34,8 +36,11 @@ public class BaseCharacter : MonoBehaviour
     protected const float HARD_CAP_DODGE = 35f;
     protected const float BUFF_DISCHARGE_ON_PROC_RATIO = 0.50f;
     protected const int DEFAULT_BUFF_DURATION_TURNS = 4;
-    protected const float DEFAULT_SHIELD_DECAY_RATE = 0.25f;
+    protected const float DEFAULT_SHIELD_DECAY_RATE = 0.30f;
     protected const float DEFAULT_WAVE_BUFF_DECAY_RATE = 0.50f;
+
+    protected int weakenTurnsRemaining = 0;
+    protected float weakenRatio = 0f;
 
     protected enum BuffStatType
     {
@@ -56,12 +61,19 @@ public class BaseCharacter : MonoBehaviour
     protected Vector3 originalPosition;
     protected Vector3 initialSpawnPosition;
     protected bool hasRecordedInitialPos = false;
+    protected SpriteRenderer runtimeGroundShadow;
+    private static Sprite cachedShadowOvalSprite;
 
     public float InitialSpawnY => hasRecordedInitialPos ? initialSpawnPosition.y : transform.position.y;
+    public CharacterInfoSO BaseStatData => baseStatData;
 
     public float CurrentHealth => currentHealth;
     public float CurrentMaxHealth => currentMaxHealth;
     public float CurrentShield => currentShield;
+    public float CurrentMana => currentMana;
+    public float MaxMana => maxMana;
+    public bool IsManaFull => currentMana >= maxMana - 0.01f;
+    public float ManaRatio => Mathf.Clamp01(currentMana / Mathf.Max(1f, maxMana));
     public float CurrentDamage => currentDamage;
     public float CurrentCritRate => currentCritRate;
     public float CurrentCritDamage => currentCritDamage;
@@ -82,9 +94,13 @@ public class BaseCharacter : MonoBehaviour
         }
 
         activeTimedBuffs.Clear();
+        weakenTurnsRemaining = 0;
+        weakenRatio = 0f;
         currentMaxHealth = baseStatData.maxHealth;
         currentHealth = currentMaxHealth;
         currentShield = baseStatData.baseShield;
+        currentMana = 0f;
+        maxMana = 100f;
         currentDamage = baseStatData.baseDamage;
         effectiveBaseCritRate = baseStatData.baseCritRate;
         effectiveBaseCritDamage = baseStatData.baseCritDamage;
@@ -96,6 +112,7 @@ public class BaseCharacter : MonoBehaviour
         if (animator != null) animator.runtimeAnimatorController = baseStatData.characterAnim;
         if (spriteRenderer != null) spriteRenderer.sprite = baseStatData.defaultCharacterSprite;
 
+        UpdateRuntimeGroundShadow();
         SyncOriginalPosition();
 
         if (animator != null)
@@ -111,6 +128,7 @@ public class BaseCharacter : MonoBehaviour
             animator.SetBool(GameConstants.AnimParams.IsBlocking, false);
             animator.SetBool(GameConstants.AnimParams.IsBaseAttacking, false);
             animator.SetBool(GameConstants.AnimParams.IsCritAttacking, false);
+            SetAnimBoolSafe(GameConstants.AnimParams.IsSkillAttacking, false);
         }
 
         BroadcastUIUpdate();
@@ -130,6 +148,87 @@ public class BaseCharacter : MonoBehaviour
         originalPosition = initialSpawnPosition;
     }
 
+    protected void UpdateRuntimeGroundShadow()
+    {
+        bool shouldShow = baseStatData != null && baseStatData.needsRuntimeShadow;
+        if (!shouldShow)
+        {
+            if (runtimeGroundShadow != null)
+            {
+                runtimeGroundShadow.gameObject.SetActive(false);
+            }
+            return;
+        }
+
+        if (runtimeGroundShadow == null)
+        {
+            Transform existing = transform.Find("RuntimeGroundShadow");
+            GameObject shadowObj = existing != null ? existing.gameObject : new GameObject("RuntimeGroundShadow");
+            if (existing == null)
+            {
+                shadowObj.transform.SetParent(transform, false);
+            }
+            runtimeGroundShadow = shadowObj.GetComponent<SpriteRenderer>();
+            if (runtimeGroundShadow == null)
+            {
+                runtimeGroundShadow = shadowObj.AddComponent<SpriteRenderer>();
+            }
+            runtimeGroundShadow.sprite = GetOrCreateShadowOvalSprite();
+            runtimeGroundShadow.color = new Color(0f, 0f, 0f, 0.36f);
+        }
+
+        if (spriteRenderer != null)
+        {
+            runtimeGroundShadow.sortingLayerID = spriteRenderer.sortingLayerID;
+            runtimeGroundShadow.sortingOrder = spriteRenderer.sortingOrder - 1;
+        }
+
+        Vector2 offset = baseStatData.shadowLocalOffset;
+        Vector2 scale = baseStatData.shadowLocalScale;
+        if (scale.x <= 0.01f) scale.x = 0.76f;
+        if (scale.y <= 0.01f) scale.y = 0.24f;
+
+        runtimeGroundShadow.transform.localPosition = new Vector3(offset.x, offset.y, 0f);
+        runtimeGroundShadow.transform.localRotation = Quaternion.identity;
+        runtimeGroundShadow.transform.localScale = new Vector3(scale.x, scale.y, 1f);
+        runtimeGroundShadow.gameObject.SetActive(true);
+    }
+
+    private static Sprite GetOrCreateShadowOvalSprite()
+    {
+        if (cachedShadowOvalSprite != null) return cachedShadowOvalSprite;
+
+        const int w = 32;
+        const int h = 16;
+        Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false)
+        {
+            filterMode = FilterMode.Bilinear,
+            wrapMode = TextureWrapMode.Clamp
+        };
+
+        float cx = (w - 1) * 0.5f;
+        float cy = (h - 1) * 0.5f;
+        float rx = w * 0.46f;
+        float ry = h * 0.44f;
+
+        for (int y = 0; y < h; y++)
+        {
+            for (int x = 0; x < w; x++)
+            {
+                float dx = (x - cx) / rx;
+                float dy = (y - cy) / ry;
+                float distSq = dx * dx + dy * dy;
+                float alpha = distSq >= 1f ? 0f : Mathf.SmoothStep(1f, 0f, Mathf.Sqrt(distSq));
+                tex.SetPixel(x, y, new Color(1f, 1f, 1f, alpha));
+            }
+        }
+        tex.Apply();
+
+        cachedShadowOvalSprite = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 32f);
+        cachedShadowOvalSprite.name = "RuntimeShadowOval";
+        return cachedShadowOvalSprite;
+    }
+
     protected float RoundStat(float value)
     {
 
@@ -137,7 +236,12 @@ public class BaseCharacter : MonoBehaviour
 
     }
 
-    public IEnumerator PerformAttackSequence(BaseCharacter target, float damageMultiplier)
+    public IEnumerator PerformAttackSequence(
+        BaseCharacter target,
+        float damageMultiplier,
+        float shieldPierceRatio = 0f,
+        float shieldBreakBonusRatio = 0.25f,
+        float shieldBreakWeakenRatio = 0.25f)
     {
         Vector3 direction = (transform.position - target.transform.position).normalized;
         Vector3 attackPosition = target.transform.position + direction * 1.25f;
@@ -167,12 +271,213 @@ public class BaseCharacter : MonoBehaviour
             AudioManager.Instance.PlayAttackHit();
         }
 
-        target.TakeDamage(rawDamage, isCrit);
+        target.TakeDamage(rawDamage, isCrit, this, shieldPierceRatio, shieldBreakBonusRatio, shieldBreakWeakenRatio);
 
         yield return new WaitForSeconds(animLength - impactDelay);
         animator.SetBool(animParam, false);
 
         yield return StartCoroutine(MoveToPosition(originalPosition, 10f));
+    }
+
+    public IEnumerator PerformSkillAttackSequence(
+        BaseCharacter target,
+        float damageMultiplier,
+        string skillTitle,
+        Color burstColor,
+        float shieldPierceRatio = 0f,
+        float shieldBreakBonusRatio = 0.25f,
+        float shieldBreakWeakenRatio = 0.25f)
+    {
+        Vector3 direction = (transform.position - target.transform.position).normalized;
+        Vector3 attackPosition = target.transform.position + direction * 1.25f;
+        yield return StartCoroutine(MoveToPosition(attackPosition, 11f));
+
+        bool isCrit;
+        float rawDamage = CalculateDamage(out isCrit) * damageMultiplier;
+        string animParam = HasAnimatorParameter(GameConstants.AnimParams.IsSkillAttacking)
+            ? GameConstants.AnimParams.IsSkillAttacking
+            : GameConstants.AnimParams.IsCritAttacking;
+
+        if (!string.IsNullOrEmpty(skillTitle))
+        {
+            ObserverManager<EventID>.PostEvent(EventID.OnShowDamagePopup, new DamagePopupData
+            {
+                Position = transform.position + Vector3.up * 1.08f,
+                PopupType = FloatingPopupType.Skill,
+                CustomText = skillTitle
+            });
+        }
+
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.PlayAttackCritSwing();
+        }
+
+        animator.SetBool(animParam, true);
+        yield return null;
+
+        AnimatorStateInfo stateInfo = animator.IsInTransition(0) ? animator.GetNextAnimatorStateInfo(0) : animator.GetCurrentAnimatorStateInfo(0);
+        float animLength = Mathf.Max(0.35f, stateInfo.length);
+
+        float impactDelay = animLength * 0.55f;
+        yield return new WaitForSeconds(impactDelay);
+
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.PlayAttackHit();
+        }
+
+        CombatVFXManager.Instance?.PlaySkillBurst(target.transform.position, burstColor);
+        CombatVFXManager.Instance?.TriggerHitStop(0.068f);
+        CombatVFXManager.Instance?.TriggerHaptic(55);
+
+        target.TakeDamage(rawDamage, true, this, shieldPierceRatio, shieldBreakBonusRatio, shieldBreakWeakenRatio);
+
+        yield return new WaitForSeconds(Mathf.Max(0.05f, animLength - impactDelay));
+        animator.SetBool(animParam, false);
+
+        yield return StartCoroutine(MoveToPosition(originalPosition, 11f));
+    }
+
+    public IEnumerator PerformWhirlwindSkillSequence(
+        List<BaseCharacter> targets,
+        float damageMultiplier,
+        string skillTitle,
+        Color burstColor,
+        float shieldBreakBonusRatio = 0.25f,
+        float shieldBreakWeakenRatio = 0.25f)
+    {
+        if (targets == null || targets.Count == 0) yield break;
+
+        List<BaseCharacter> living = new List<BaseCharacter>();
+        Vector3 avgPos = Vector3.zero;
+        for (int i = 0; i < targets.Count; i++)
+        {
+            if (targets[i] != null && !targets[i].IsDead())
+            {
+                living.Add(targets[i]);
+                avgPos += targets[i].transform.position;
+            }
+        }
+        if (living.Count == 0) yield break;
+        avgPos /= living.Count;
+
+        Vector3 direction = (transform.position - avgPos).normalized;
+        if (direction.sqrMagnitude < 0.001f) direction = Vector3.left;
+        Vector3 attackPosition = avgPos + direction * 1.15f;
+        yield return StartCoroutine(MoveToPosition(attackPosition, 11f));
+
+        string animParam = HasAnimatorParameter(GameConstants.AnimParams.IsSkillAttacking)
+            ? GameConstants.AnimParams.IsSkillAttacking
+            : GameConstants.AnimParams.IsCritAttacking;
+
+        if (!string.IsNullOrEmpty(skillTitle))
+        {
+            ObserverManager<EventID>.PostEvent(EventID.OnShowDamagePopup, new DamagePopupData
+            {
+                Position = transform.position + Vector3.up * 1.08f,
+                PopupType = FloatingPopupType.Skill,
+                CustomText = skillTitle
+            });
+        }
+
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.PlayAttackCritSwing();
+        }
+
+        animator.SetBool(animParam, true);
+        yield return null;
+
+        AnimatorStateInfo stateInfo = animator.IsInTransition(0) ? animator.GetNextAnimatorStateInfo(0) : animator.GetCurrentAnimatorStateInfo(0);
+        float animLength = Mathf.Max(0.35f, stateInfo.length);
+
+        float impactDelay = animLength * 0.55f;
+        yield return new WaitForSeconds(impactDelay);
+
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.PlayAttackHit();
+        }
+
+        CombatVFXManager.Instance?.TriggerHitStop(0.068f);
+        CombatVFXManager.Instance?.TriggerHaptic(55);
+
+        for (int i = 0; i < living.Count; i++)
+        {
+            BaseCharacter t = living[i];
+            if (t == null || t.IsDead()) continue;
+            bool isCrit;
+            float dmg = CalculateDamage(out isCrit) * damageMultiplier;
+            CombatVFXManager.Instance?.PlaySkillBurst(t.transform.position, burstColor);
+            t.TakeDamage(dmg, isCrit, this, 0f, shieldBreakBonusRatio, shieldBreakWeakenRatio);
+        }
+
+        yield return new WaitForSeconds(Mathf.Max(0.05f, animLength - impactDelay));
+        animator.SetBool(animParam, false);
+
+        yield return StartCoroutine(MoveToPosition(originalPosition, 11f));
+    }
+
+    public virtual void ApplyWeaken(float ratio, int turns)
+    {
+        if (ratio <= 0f || turns <= 0 || IsDead()) return;
+        weakenRatio = Mathf.Clamp(Mathf.Max(weakenRatio, ratio), 0f, 0.50f);
+        weakenTurnsRemaining = Mathf.Max(weakenTurnsRemaining, turns);
+    }
+
+    public virtual void AddMana(float amount, bool showPopup = true)
+    {
+        if (amount <= 0.01f || IsDead()) return;
+
+        float before = currentMana;
+        currentMana = RoundStat(Mathf.Clamp(currentMana + amount, 0f, maxMana));
+        float actualAdded = currentMana - before;
+
+        if (actualAdded >= 0.5f)
+        {
+            if (showPopup)
+            {
+                ObserverManager<EventID>.PostEvent(EventID.OnShowDamagePopup, new DamagePopupData
+                {
+                    Position = transform.position + Vector3.up * 0.88f,
+                    Damage = Mathf.RoundToInt(actualAdded),
+                    PopupType = FloatingPopupType.Mana,
+                    CustomText = $"+{Mathf.RoundToInt(actualAdded)} MP"
+                });
+            }
+            CombatVFXManager.Instance?.PlaySupportSparkle(transform.position, new Color(0.28f, 0.72f, 1f, 1f));
+        }
+
+        BroadcastUIUpdate();
+    }
+
+    public virtual void ConsumeAllMana()
+    {
+        if (currentMana <= 0f) return;
+        currentMana = 0f;
+        BroadcastUIUpdate();
+    }
+
+    protected bool HasAnimatorParameter(string paramName)
+    {
+        if (animator == null || animator.runtimeAnimatorController == null || string.IsNullOrEmpty(paramName))
+            return false;
+
+        AnimatorControllerParameter[] parameters = animator.parameters;
+        for (int i = 0; i < parameters.Length; i++)
+        {
+            if (parameters[i].name == paramName) return true;
+        }
+        return false;
+    }
+
+    protected void SetAnimBoolSafe(string paramName, bool value)
+    {
+        if (HasAnimatorParameter(paramName))
+        {
+            animator.SetBool(paramName, value);
+        }
     }
 
     private IEnumerator MoveToPosition(Vector3 targetPosition, float speed)
@@ -188,7 +493,13 @@ public class BaseCharacter : MonoBehaviour
         yield return new WaitForSeconds(0.1f);
     }
 
-    public virtual void TakeDamage(float rawDamage, bool isCrit)
+    public virtual void TakeDamage(
+        float rawDamage,
+        bool isCrit,
+        BaseCharacter attacker = null,
+        float shieldPierceRatio = 0f,
+        float shieldBreakBonusRatio = 0.25f,
+        float shieldBreakWeakenRatio = 0.25f)
     {
         LastOverkillDamage = 0f;
 
@@ -213,13 +524,41 @@ public class BaseCharacter : MonoBehaviour
             return;
         }
 
-        // Pure Barrier 1:1 — Khiên hấp thụ sát thương trực tiếp trước khi trừ vào HP
-        float damageToHealth = rawDamage;
-        if (currentShield > 0f && damageToHealth > 0f)
+        // Pure Barrier 1:1 + hỗ trợ Armor Sunder (xuyên một phần khiên ở Endless tầng cao)
+        float clampedPierce = Mathf.Clamp(shieldPierceRatio, 0f, 0.75f);
+        float piercedDamage = RoundStat(rawDamage * clampedPierce);
+        float normalDamage = RoundStat(Mathf.Max(0f, rawDamage - piercedDamage));
+
+        bool hadSubstantialShield = currentShield >= 5f;
+        float damageToHealth = piercedDamage;
+        if (currentShield > 0f && normalDamage > 0f)
         {
-            float absorbed = Mathf.Min(currentShield, damageToHealth);
+            float absorbed = Mathf.Min(currentShield, normalDamage);
             currentShield = RoundStat(Mathf.Max(0f, currentShield - absorbed));
-            damageToHealth = RoundStat(Mathf.Max(0f, damageToHealth - absorbed));
+            damageToHealth = RoundStat(damageToHealth + Mathf.Max(0f, normalDamage - absorbed));
+        }
+        else
+        {
+            damageToHealth = RoundStat(damageToHealth + normalDamage);
+        }
+
+        // Cơ chế Shield Break: đánh vỡ sạch thanh khiên >= 5 SHD -> nổ sát thương thưởng + làm suy yếu 1 lượt!
+        bool triggeredShieldBreak = hadSubstantialShield && currentShield <= 0.01f && rawDamage > 0f;
+        if (triggeredShieldBreak)
+        {
+            float baseRef = attacker != null ? attacker.CurrentDamage : rawDamage * 0.5f;
+            float breakBonus = RoundStat(baseRef * Mathf.Max(0f, shieldBreakBonusRatio));
+            damageToHealth = RoundStat(damageToHealth + breakBonus);
+            ApplyWeaken(shieldBreakWeakenRatio, 1);
+
+            ObserverManager<EventID>.PostEvent(EventID.OnShowDamagePopup, new DamagePopupData
+            {
+                Position = transform.position + Vector3.up * 1.18f,
+                PopupType = FloatingPopupType.Skill,
+                CustomText = "SHIELD BREAK!"
+            });
+            CombatVFXManager.Instance?.PlaySkillBurst(transform.position, new Color(0.98f, 0.68f, 0.20f, 1f));
+            CombatVFXManager.Instance?.TriggerHitStop(0.05f);
         }
 
         if (damageToHealth > 0f)
@@ -352,6 +691,12 @@ public class BaseCharacter : MonoBehaviour
 
     public virtual void TickTurnBuffs()
     {
+        if (weakenTurnsRemaining > 0)
+        {
+            weakenTurnsRemaining--;
+            if (weakenTurnsRemaining <= 0) weakenRatio = 0f;
+        }
+
         if (activeTimedBuffs.Count == 0) return;
 
         bool changed = false;
@@ -566,6 +911,10 @@ public class BaseCharacter : MonoBehaviour
     public virtual float CalculateDamage(out bool isCrit)
     {
         float damageOut = currentDamage;
+        if (weakenTurnsRemaining > 0 && weakenRatio > 0f)
+        {
+            damageOut *= (1f - weakenRatio);
+        }
         isCrit = false;
         if (UnityEngine.Random.Range(0f, 100f) <= currentCritRate)
         {

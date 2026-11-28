@@ -11,11 +11,20 @@ public enum EquipmentSlotType
     Amulet = 5
 }
 
+public enum EquipmentSetType
+{
+    IronKnight = 0,
+    FrostVanguard = 1,
+    RoyalPaladin = 2,
+    CrimsonDragon = 3
+}
+
 public enum ItemRarity
 {
-    Common,
-    Rare,
-    Epic
+    Common = 0,
+    Rare = 1,
+    Epic = 2,
+    Legendary = 3 // S-Tier độc quyền Rương Kim Cương
 }
 
 public enum ShopOfferSection
@@ -30,8 +39,10 @@ public enum ShopRewardType
     Gold,
     Exp,
     SpecificEquipment,
-    CommonEquipmentChest,
-    EpicEquipmentChest
+    GoldChestSingle,     // Rương Vàng x1 (pool đánh ải, 0% S-Tier)
+    GoldChestTriple,     // Rương Vàng x3 (pool đánh ải, 0% S-Tier)
+    DiamondChestSingle,  // Rương Kim Cương x1 (có S-Tier + Pity 10)
+    DiamondChestFive     // Rương Kim Cương x5 (có S-Tier + Pity 10)
 }
 
 public struct TalentDefinition
@@ -51,7 +62,9 @@ public struct EquipmentDefinition
     public string Name;
     public string ShortTag;
     public EquipmentSlotType Slot;
+    public EquipmentSetType SetType;
     public ItemRarity Rarity;
+    public bool IsDiamondGachaExclusive;
     public float MaxHealth;
     public float Shield;
     public float Damage;
@@ -60,6 +73,7 @@ public struct EquipmentDefinition
     public float Dodge;
     public float StartBattleShield;
     public float Match4BonusHeal;
+    public float StartBattleMana;
 }
 
 public struct RewardMilestoneDefinition
@@ -71,19 +85,28 @@ public struct RewardMilestoneDefinition
     public int TargetValue;
     public int GoldReward;
     public int DiamondReward;
-    public int BonusEquipmentId; // -1 nếu không tặng trang bị
+    public int BonusEquipmentId; // -1 nếu không tặng trang bị (chỉ dùng đồ Farmable, không tặng S-Tier)
 }
 
 public struct ShopOfferDefinition
 {
     public ShopOfferSection Section;
-    public int SlotIndex; // 0..3 trong từng mục
+    public int SlotIndex;
     public string Label;
     public string AmountLabel;
     public int Price;
     public bool UsesDiamond;
     public ShopRewardType RewardType;
-    public int RewardParam; // Số Gold/EXP hoặc ItemId
+    public int RewardParam;
+}
+
+public struct BattleEquipmentDropResult
+{
+    public bool Dropped;
+    public int ItemId;
+    public int InstanceUid;
+    public bool AutoSalvagedBagFull;
+    public int SalvageGold;
 }
 
 public struct PlayerMetaBonuses
@@ -97,6 +120,7 @@ public struct PlayerMetaBonuses
     public float GemPowerBonusPercent;
     public float StartBattleShield;
     public float Match4BonusHeal;
+    public float StartBattleMana;
 }
 
 public struct PlayerTotalStatsPreview
@@ -110,15 +134,25 @@ public struct PlayerTotalStatsPreview
     public float Dodge;
     public float GemPowerBonusPercent;
     public float Match4BonusHeal;
+    public float StartBattleMana;
 }
 
 /// <summary>
-/// Trung tâm dữ liệu & tính toán Meta-Progression: cấp nhân vật, 3 nhánh Talent, 12 Trang bị (6 ô), Shop và 8 Mốc thưởng.
+/// Trung tâm dữ liệu & kinh tế Meta-Progression:
+/// - 4 bộ trang bị (24 món): 3 bộ đánh ải/rương vàng (Iron -> Frost -> Paladin) + 1 bộ S-Tier ĐỘC QUYỀN Rương Kim Cương (Crimson Dragon).
+/// - Túi đồ 24 ô rời (không cộng dồn bản sao), Ghép 3->1 có tỉ lệ xịt (70% / 55%), Bán lấy Gold giá thấp, Pity 10 cho Rương Kim Cương,
+///   và rơi đồ ngẫu nhiên theo ải (không đảm bảo 100%, 0% S-Tier).
 /// </summary>
 public static class MetaProgressionSystem
 {
     public const int MAX_TALENT_LEVEL = 10;
     public const int MAX_EQUIPMENT_LEVEL = 5;
+    public const int DIAMOND_CHEST_PITY_MAX = 10;
+
+    public const float FUSE_COMMON_TO_RARE_CHANCE = 0.70f;
+    public const float FUSE_RARE_TO_EPIC_CHANCE = 0.55f;
+    public const int FUSE_COMMON_TO_RARE_COST = 40;
+    public const int FUSE_RARE_TO_EPIC_COST = 100;
 
     public static readonly TalentDefinition[] Talents = new TalentDefinition[]
     {
@@ -154,59 +188,76 @@ public static class MetaProgressionSystem
         }
     };
 
+    // Bố cục chuẩn: Id = SetIndex * 6 + SlotIndex (0=WPN, 1=ARM, 2=HLM, 3=BTS, 4=RNG, 5=AML)
     public static readonly EquipmentDefinition[] Equipments = new EquipmentDefinition[]
     {
-        // Slot 0: Weapon
-        new EquipmentDefinition { Id = 0, Name = "Iron Sword", ShortTag = "WPN", Slot = EquipmentSlotType.Weapon, Rarity = ItemRarity.Common, Damage = 3f, CritRate = 2f },
-        new EquipmentDefinition { Id = 1, Name = "Dragon Blade", ShortTag = "WPN+", Slot = EquipmentSlotType.Weapon, Rarity = ItemRarity.Epic, Damage = 7f, CritRate = 5f, CritDamage = 10f },
-        // Slot 1: Armor
-        new EquipmentDefinition { Id = 2, Name = "Leather Vest", ShortTag = "ARM", Slot = EquipmentSlotType.Armor, Rarity = ItemRarity.Common, MaxHealth = 20f, Shield = 5f },
-        new EquipmentDefinition { Id = 3, Name = "Knight Plate", ShortTag = "ARM+", Slot = EquipmentSlotType.Armor, Rarity = ItemRarity.Epic, MaxHealth = 45f, Shield = 12f },
-        // Slot 2: Helmet
-        new EquipmentDefinition { Id = 4, Name = "Scout Helm", ShortTag = "HLM", Slot = EquipmentSlotType.Helmet, Rarity = ItemRarity.Common, MaxHealth = 15f, Dodge = 2f },
-        new EquipmentDefinition { Id = 5, Name = "Paladin Crown", ShortTag = "HLM+", Slot = EquipmentSlotType.Helmet, Rarity = ItemRarity.Rare, MaxHealth = 35f, Shield = 8f, Dodge = 4f },
-        // Slot 3: Boots
-        new EquipmentDefinition { Id = 6, Name = "Swift Boots", ShortTag = "BTS", Slot = EquipmentSlotType.Boots, Rarity = ItemRarity.Common, MaxHealth = 12f, Dodge = 3f },
-        new EquipmentDefinition { Id = 7, Name = "Wind Greaves", ShortTag = "BTS+", Slot = EquipmentSlotType.Boots, Rarity = ItemRarity.Rare, MaxHealth = 26f, CritRate = 3f, Dodge = 5f },
-        // Slot 4: Ring
-        new EquipmentDefinition { Id = 8, Name = "Ruby Ring", ShortTag = "RNG", Slot = EquipmentSlotType.Ring, Rarity = ItemRarity.Common, Damage = 2f, CritDamage = 8f },
-        new EquipmentDefinition { Id = 9, Name = "Phoenix Ring", ShortTag = "RNG+", Slot = EquipmentSlotType.Ring, Rarity = ItemRarity.Epic, Damage = 5f, CritDamage = 14f, Match4BonusHeal = 6f },
-        // Slot 5: Amulet
-        new EquipmentDefinition { Id = 10, Name = "Guard Charm", ShortTag = "AML", Slot = EquipmentSlotType.Amulet, Rarity = ItemRarity.Rare, Shield = 8f, StartBattleShield = 12f },
-        new EquipmentDefinition { Id = 11, Name = "Star Amulet", ShortTag = "AML+", Slot = EquipmentSlotType.Amulet, Rarity = ItemRarity.Epic, MaxHealth = 22f, Shield = 14f, StartBattleShield = 22f }
+        // ---- SET 0: IRON KNIGHT (Common — Farmable & Gold Chest) ----
+        new EquipmentDefinition { Id = 0,  Name = "Iron Sword",       ShortTag = "WPN", Slot = EquipmentSlotType.Weapon, SetType = EquipmentSetType.IronKnight, Rarity = ItemRarity.Common, Damage = 3.0f, CritRate = 2.0f },
+        new EquipmentDefinition { Id = 1,  Name = "Iron Plate",       ShortTag = "ARM", Slot = EquipmentSlotType.Armor,  SetType = EquipmentSetType.IronKnight, Rarity = ItemRarity.Common, MaxHealth = 20f, Shield = 5f },
+        new EquipmentDefinition { Id = 2,  Name = "Iron Helm",        ShortTag = "HLM", Slot = EquipmentSlotType.Helmet, SetType = EquipmentSetType.IronKnight, Rarity = ItemRarity.Common, MaxHealth = 15f, Dodge = 2.0f },
+        new EquipmentDefinition { Id = 3,  Name = "Iron Greaves",     ShortTag = "BTS", Slot = EquipmentSlotType.Boots,  SetType = EquipmentSetType.IronKnight, Rarity = ItemRarity.Common, MaxHealth = 12f, Dodge = 3.0f },
+        new EquipmentDefinition { Id = 4,  Name = "Silver Ring",      ShortTag = "RNG", Slot = EquipmentSlotType.Ring,   SetType = EquipmentSetType.IronKnight, Rarity = ItemRarity.Common, Damage = 2.0f, CritDamage = 6f },
+        new EquipmentDefinition { Id = 5,  Name = "Iron Cross",       ShortTag = "AML", Slot = EquipmentSlotType.Amulet, SetType = EquipmentSetType.IronKnight, Rarity = ItemRarity.Common, Shield = 6f, StartBattleShield = 10f },
+
+        // ---- SET 1: FROST VANGUARD (Rare — Farmable, Gold/Diamond Chest & Fuse from Iron) ----
+        new EquipmentDefinition { Id = 6,  Name = "Frost Greatsword", ShortTag = "WPN", Slot = EquipmentSlotType.Weapon, SetType = EquipmentSetType.FrostVanguard, Rarity = ItemRarity.Rare, Damage = 5.0f, CritRate = 3.5f, CritDamage = 6f },
+        new EquipmentDefinition { Id = 7,  Name = "Frost Mail",       ShortTag = "ARM", Slot = EquipmentSlotType.Armor,  SetType = EquipmentSetType.FrostVanguard, Rarity = ItemRarity.Rare, MaxHealth = 34f, Shield = 9f },
+        new EquipmentDefinition { Id = 8,  Name = "Frost Visor",      ShortTag = "HLM", Slot = EquipmentSlotType.Helmet, SetType = EquipmentSetType.FrostVanguard, Rarity = ItemRarity.Rare, MaxHealth = 28f, Shield = 6f, Dodge = 3.5f },
+        new EquipmentDefinition { Id = 9,  Name = "Frost Greaves",    ShortTag = "BTS", Slot = EquipmentSlotType.Boots,  SetType = EquipmentSetType.FrostVanguard, Rarity = ItemRarity.Rare, MaxHealth = 24f, CritRate = 2.5f, Dodge = 4.5f },
+        new EquipmentDefinition { Id = 10, Name = "Sapphire Ring",    ShortTag = "RNG", Slot = EquipmentSlotType.Ring,   SetType = EquipmentSetType.FrostVanguard, Rarity = ItemRarity.Rare, Damage = 3.5f, CritDamage = 11f },
+        new EquipmentDefinition { Id = 11, Name = "Frost Pendant",    ShortTag = "AML", Slot = EquipmentSlotType.Amulet, SetType = EquipmentSetType.FrostVanguard, Rarity = ItemRarity.Rare, Shield = 10f, StartBattleShield = 16f },
+
+        // ---- SET 2: ROYAL PALADIN (Epic — Trần đồ đánh ải/Boss/Endless/Rương Vàng/Fuse từ Frost) ----
+        new EquipmentDefinition { Id = 12, Name = "Paladin Blade",    ShortTag = "WPN", Slot = EquipmentSlotType.Weapon, SetType = EquipmentSetType.RoyalPaladin, Rarity = ItemRarity.Epic, Damage = 7.5f, CritRate = 5.0f, CritDamage = 12f },
+        new EquipmentDefinition { Id = 13, Name = "Paladin Plate",    ShortTag = "ARM", Slot = EquipmentSlotType.Armor,  SetType = EquipmentSetType.RoyalPaladin, Rarity = ItemRarity.Epic, MaxHealth = 48f, Shield = 14f },
+        new EquipmentDefinition { Id = 14, Name = "Paladin Crown",    ShortTag = "HLM", Slot = EquipmentSlotType.Helmet, SetType = EquipmentSetType.RoyalPaladin, Rarity = ItemRarity.Epic, MaxHealth = 40f, Shield = 10f, Dodge = 5.0f },
+        new EquipmentDefinition { Id = 15, Name = "Paladin Greaves",  ShortTag = "BTS", Slot = EquipmentSlotType.Boots,  SetType = EquipmentSetType.RoyalPaladin, Rarity = ItemRarity.Epic, MaxHealth = 34f, CritRate = 4.0f, Dodge = 6.0f },
+        new EquipmentDefinition { Id = 16, Name = "Royal Ring",       ShortTag = "RNG", Slot = EquipmentSlotType.Ring,   SetType = EquipmentSetType.RoyalPaladin, Rarity = ItemRarity.Epic, Damage = 5.5f, CritDamage = 16f, Match4BonusHeal = 5f },
+        new EquipmentDefinition { Id = 17, Name = "Star Amulet",      ShortTag = "AML", Slot = EquipmentSlotType.Amulet, SetType = EquipmentSetType.RoyalPaladin, Rarity = ItemRarity.Epic, MaxHealth = 22f, Shield = 15f, StartBattleShield = 24f },
+
+        // ---- SET 3: CRIMSON DRAGON (S-Tier Legendary — ĐỘC QUYỀN RƯƠNG KIM CƯƠNG, KHÔNG RƠI Ở ẢI, KHÔNG GHÉP LÊN ĐƯỢC) ----
+        new EquipmentDefinition { Id = 18, Name = "Dragonflame Sword", ShortTag = "S-WPN", Slot = EquipmentSlotType.Weapon, SetType = EquipmentSetType.CrimsonDragon, Rarity = ItemRarity.Legendary, IsDiamondGachaExclusive = true, Damage = 11.0f, CritRate = 7.5f, CritDamage = 18f },
+        new EquipmentDefinition { Id = 19, Name = "Dragonlord Armor",  ShortTag = "S-ARM", Slot = EquipmentSlotType.Armor,  SetType = EquipmentSetType.CrimsonDragon, Rarity = ItemRarity.Legendary, IsDiamondGachaExclusive = true, MaxHealth = 70f, Shield = 20f, StartBattleShield = 18f },
+        new EquipmentDefinition { Id = 20, Name = "Dragon Warhelm",    ShortTag = "S-HLM", Slot = EquipmentSlotType.Helmet, SetType = EquipmentSetType.CrimsonDragon, Rarity = ItemRarity.Legendary, IsDiamondGachaExclusive = true, MaxHealth = 58f, Shield = 14f, Dodge = 6.5f, StartBattleMana = 15f },
+        new EquipmentDefinition { Id = 21, Name = "Dragonflame Boots", ShortTag = "S-BTS", Slot = EquipmentSlotType.Boots,  SetType = EquipmentSetType.CrimsonDragon, Rarity = ItemRarity.Legendary, IsDiamondGachaExclusive = true, MaxHealth = 48f, CritRate = 6.0f, Dodge = 8.0f },
+        new EquipmentDefinition { Id = 22, Name = "Phoenix Ring",      ShortTag = "S-RNG", Slot = EquipmentSlotType.Ring,   SetType = EquipmentSetType.CrimsonDragon, Rarity = ItemRarity.Legendary, IsDiamondGachaExclusive = true, Damage = 8.0f, CritDamage = 22f, Match4BonusHeal = 9f },
+        new EquipmentDefinition { Id = 23, Name = "Dragon Heart",      ShortTag = "S-AML", Slot = EquipmentSlotType.Amulet, SetType = EquipmentSetType.CrimsonDragon, Rarity = ItemRarity.Legendary, IsDiamondGachaExclusive = true, MaxHealth = 35f, Shield = 22f, StartBattleShield = 35f, StartBattleMana = 10f }
     };
 
     public static readonly RewardMilestoneDefinition[] Milestones = new RewardMilestoneDefinition[]
     {
-        new RewardMilestoneDefinition { Index = 0, Title = "First Steps", ConditionText = "Earn 3 Stars", IsEndlessMilestone = false, TargetValue = 3, GoldReward = 50, DiamondReward = 2, BonusEquipmentId = -1 },
-        new RewardMilestoneDefinition { Index = 1, Title = "Rising Hero", ConditionText = "Earn 6 Stars", IsEndlessMilestone = false, TargetValue = 6, GoldReward = 100, DiamondReward = 4, BonusEquipmentId = -1 },
-        new RewardMilestoneDefinition { Index = 2, Title = "Battle Veteran", ConditionText = "Earn 9 Stars", IsEndlessMilestone = false, TargetValue = 9, GoldReward = 180, DiamondReward = 6, BonusEquipmentId = 5 },
-        new RewardMilestoneDefinition { Index = 3, Title = "Master Tactician", ConditionText = "Earn 12 Stars", IsEndlessMilestone = false, TargetValue = 12, GoldReward = 280, DiamondReward = 10, BonusEquipmentId = -1 },
-        new RewardMilestoneDefinition { Index = 4, Title = "Perfect Conqueror", ConditionText = "Earn 15 Stars", IsEndlessMilestone = false, TargetValue = 15, GoldReward = 450, DiamondReward = 15, BonusEquipmentId = 1 },
-        new RewardMilestoneDefinition { Index = 5, Title = "Endless Survivor", ConditionText = "Clear Endless Round 3", IsEndlessMilestone = true, TargetValue = 3, GoldReward = 120, DiamondReward = 3, BonusEquipmentId = -1 },
-        new RewardMilestoneDefinition { Index = 6, Title = "Golem Slayer", ConditionText = "Clear Endless Round 5", IsEndlessMilestone = true, TargetValue = 5, GoldReward = 250, DiamondReward = 8, BonusEquipmentId = 10 },
-        new RewardMilestoneDefinition { Index = 7, Title = "Legend of the Board", ConditionText = "Clear Endless Round 10", IsEndlessMilestone = true, TargetValue = 10, GoldReward = 500, DiamondReward = 15, BonusEquipmentId = 3 }
+        new RewardMilestoneDefinition { Index = 0, Title = "First Steps",         ConditionText = "Earn 3 Stars",           IsEndlessMilestone = false, TargetValue = 3,  GoldReward = 60,  DiamondReward = 2,  BonusEquipmentId = -1 },
+        new RewardMilestoneDefinition { Index = 1, Title = "Rising Hero",         ConditionText = "Earn 6 Stars",           IsEndlessMilestone = false, TargetValue = 6,  GoldReward = 110, DiamondReward = 4,  BonusEquipmentId = -1 },
+        new RewardMilestoneDefinition { Index = 2, Title = "Battle Veteran",      ConditionText = "Earn 9 Stars",           IsEndlessMilestone = false, TargetValue = 9,  GoldReward = 180, DiamondReward = 6,  BonusEquipmentId = 8 },  // Frost Visor (Rare)
+        new RewardMilestoneDefinition { Index = 3, Title = "Master Tactician",    ConditionText = "Earn 12 Stars",          IsEndlessMilestone = false, TargetValue = 12, GoldReward = 280, DiamondReward = 10, BonusEquipmentId = -1 },
+        new RewardMilestoneDefinition { Index = 4, Title = "Perfect Conqueror",   ConditionText = "Earn 15 Stars",          IsEndlessMilestone = false, TargetValue = 15, GoldReward = 450, DiamondReward = 15, BonusEquipmentId = 12 }, // Paladin Blade (Epic)
+        new RewardMilestoneDefinition { Index = 5, Title = "Endless Survivor",    ConditionText = "Clear Endless Round 3",  IsEndlessMilestone = true,  TargetValue = 3,  GoldReward = 120, DiamondReward = 3,  BonusEquipmentId = -1 },
+        new RewardMilestoneDefinition { Index = 6, Title = "Golem Slayer",        ConditionText = "Clear Endless Round 5",  IsEndlessMilestone = true,  TargetValue = 5,  GoldReward = 250, DiamondReward = 8,  BonusEquipmentId = 11 }, // Frost Pendant (Rare)
+        new RewardMilestoneDefinition { Index = 7, Title = "Legend of the Board", ConditionText = "Clear Endless Round 10", IsEndlessMilestone = true,  TargetValue = 10, GoldReward = 500, DiamondReward = 15, BonusEquipmentId = 13 }, // Paladin Plate (Epic)
+        new RewardMilestoneDefinition { Index = 8, Title = "Abyssal Challenger",  ConditionText = "Clear Endless Round 15", IsEndlessMilestone = true,  TargetValue = 15, GoldReward = 350, DiamondReward = 8,  BonusEquipmentId = 15 }, // Paladin Greaves (Epic)
+        new RewardMilestoneDefinition { Index = 9, Title = "Eternal Champion",    ConditionText = "Clear Endless Round 22", IsEndlessMilestone = true,  TargetValue = 22, GoldReward = 600, DiamondReward = 12, BonusEquipmentId = -1 }
     };
 
+    // 12 ô Shop khớp đúng 3 khu (4 Coin + 4 Diamond + 4 Other) trong GameScene.unity — KHÔNG bán lẻ đồ S-Tier!
     public static readonly ShopOfferDefinition[] ShopOffers = new ShopOfferDefinition[]
     {
-        // CoinPurchase (mua bằng Gold)
-        new ShopOfferDefinition { Section = ShopOfferSection.Coin, SlotIndex = 0, Label = "Iron Chest", AmountLabel = "Gear x1", Price = 80, UsesDiamond = false, RewardType = ShopRewardType.CommonEquipmentChest, RewardParam = 0 },
-        new ShopOfferDefinition { Section = ShopOfferSection.Coin, SlotIndex = 1, Label = "Leather Vest", AmountLabel = "+20 HP", Price = 70, UsesDiamond = false, RewardType = ShopRewardType.SpecificEquipment, RewardParam = 2 },
-        new ShopOfferDefinition { Section = ShopOfferSection.Coin, SlotIndex = 2, Label = "Scout Helm", AmountLabel = "+15 HP", Price = 70, UsesDiamond = false, RewardType = ShopRewardType.SpecificEquipment, RewardParam = 4 },
-        new ShopOfferDefinition { Section = ShopOfferSection.Coin, SlotIndex = 3, Label = "Ruby Ring", AmountLabel = "+2 DMG", Price = 90, UsesDiamond = false, RewardType = ShopRewardType.SpecificEquipment, RewardParam = 8 },
+        // CoinPurchase (Gold — Rương Vàng & đồ Common khởi đầu)
+        new ShopOfferDefinition { Section = ShopOfferSection.Coin, SlotIndex = 0, Label = "Iron Chest x1",   AmountLabel = "1 Roll",  Price = 100, UsesDiamond = false, RewardType = ShopRewardType.GoldChestSingle,   RewardParam = 1 },
+        new ShopOfferDefinition { Section = ShopOfferSection.Coin, SlotIndex = 1, Label = "Iron Chest x3",   AmountLabel = "3 Rolls", Price = 280, UsesDiamond = false, RewardType = ShopRewardType.GoldChestTriple,   RewardParam = 3 },
+        new ShopOfferDefinition { Section = ShopOfferSection.Coin, SlotIndex = 2, Label = "Iron Plate",      AmountLabel = "Common",  Price = 90,  UsesDiamond = false, RewardType = ShopRewardType.SpecificEquipment, RewardParam = 1 },
+        new ShopOfferDefinition { Section = ShopOfferSection.Coin, SlotIndex = 3, Label = "Iron Helm",       AmountLabel = "Common",  Price = 90,  UsesDiamond = false, RewardType = ShopRewardType.SpecificEquipment, RewardParam = 2 },
 
-        // DiamondPurchase (mua bằng Diamond)
-        new ShopOfferDefinition { Section = ShopOfferSection.Diamond, SlotIndex = 0, Label = "Epic Chest", AmountLabel = "Epic x1", Price = 8, UsesDiamond = true, RewardType = ShopRewardType.EpicEquipmentChest, RewardParam = 0 },
-        new ShopOfferDefinition { Section = ShopOfferSection.Diamond, SlotIndex = 1, Label = "Gold Pouch", AmountLabel = "+150 G", Price = 3, UsesDiamond = true, RewardType = ShopRewardType.Gold, RewardParam = 150 },
-        new ShopOfferDefinition { Section = ShopOfferSection.Diamond, SlotIndex = 2, Label = "Gold Vault", AmountLabel = "+450 G", Price = 8, UsesDiamond = true, RewardType = ShopRewardType.Gold, RewardParam = 450 },
-        new ShopOfferDefinition { Section = ShopOfferSection.Diamond, SlotIndex = 3, Label = "Hero Tome", AmountLabel = "+150 XP", Price = 5, UsesDiamond = true, RewardType = ShopRewardType.Exp, RewardParam = 150 },
+        // DiamondPurchase (Kim Cương — Rương Rồng Độc Quyền S-Tier có Pity 10 + gói tài nguyên)
+        new ShopOfferDefinition { Section = ShopOfferSection.Diamond, SlotIndex = 0, Label = "Dragon Chest",    AmountLabel = "S-Tier!", Price = 10, UsesDiamond = true, RewardType = ShopRewardType.DiamondChestSingle, RewardParam = 1 },
+        new ShopOfferDefinition { Section = ShopOfferSection.Diamond, SlotIndex = 1, Label = "Dragon Chest x5", AmountLabel = "5 Rolls", Price = 45, UsesDiamond = true, RewardType = ShopRewardType.DiamondChestFive,   RewardParam = 5 },
+        new ShopOfferDefinition { Section = ShopOfferSection.Diamond, SlotIndex = 2, Label = "Gold Vault",      AmountLabel = "+450 G",  Price = 8,  UsesDiamond = true, RewardType = ShopRewardType.Gold,               RewardParam = 450 },
+        new ShopOfferDefinition { Section = ShopOfferSection.Diamond, SlotIndex = 3, Label = "Hero Tome",       AmountLabel = "+150 XP", Price = 5,  UsesDiamond = true, RewardType = ShopRewardType.Exp,                RewardParam = 150 },
 
-        // OtherPurchase (trang bị đặc biệt)
-        new ShopOfferDefinition { Section = ShopOfferSection.Other, SlotIndex = 0, Label = "Swift Boots", AmountLabel = "+3% Dge", Price = 80, UsesDiamond = false, RewardType = ShopRewardType.SpecificEquipment, RewardParam = 6 },
-        new ShopOfferDefinition { Section = ShopOfferSection.Other, SlotIndex = 1, Label = "Guard Charm", AmountLabel = "+12 Shd", Price = 110, UsesDiamond = false, RewardType = ShopRewardType.SpecificEquipment, RewardParam = 10 },
-        new ShopOfferDefinition { Section = ShopOfferSection.Other, SlotIndex = 2, Label = "Phoenix Ring", AmountLabel = "M4 Heal", Price = 12, UsesDiamond = true, RewardType = ShopRewardType.SpecificEquipment, RewardParam = 9 },
-        new ShopOfferDefinition { Section = ShopOfferSection.Other, SlotIndex = 3, Label = "Star Amulet", AmountLabel = "+22 Shd", Price = 12, UsesDiamond = true, RewardType = ShopRewardType.SpecificEquipment, RewardParam = 11 }
+        // OtherPurchase (Đồ lẻ Rare/Epic farmable + Gold Pouch — tuyệt đối không bán lẻ S-Tier)
+        new ShopOfferDefinition { Section = ShopOfferSection.Other, SlotIndex = 0, Label = "Frost Mail",    AmountLabel = "Rare",   Price = 190, UsesDiamond = false, RewardType = ShopRewardType.SpecificEquipment, RewardParam = 7 },
+        new ShopOfferDefinition { Section = ShopOfferSection.Other, SlotIndex = 1, Label = "Frost Greaves", AmountLabel = "Rare",   Price = 180, UsesDiamond = false, RewardType = ShopRewardType.SpecificEquipment, RewardParam = 9 },
+        new ShopOfferDefinition { Section = ShopOfferSection.Other, SlotIndex = 2, Label = "Gold Pouch",    AmountLabel = "+150 G", Price = 3,   UsesDiamond = true,  RewardType = ShopRewardType.Gold,              RewardParam = 150 },
+        new ShopOfferDefinition { Section = ShopOfferSection.Other, SlotIndex = 3, Label = "Royal Ring",    AmountLabel = "Epic",   Price = 15,  UsesDiamond = true,  RewardType = ShopRewardType.SpecificEquipment, RewardParam = 16 }
     };
 
     public static int GetTalentUpgradeCost(int talentIndex, int currentLevel)
@@ -216,9 +267,28 @@ public static class MetaProgressionSystem
         return def.BaseGoldCost + currentLevel * def.GoldCostStep;
     }
 
-    public static int GetEquipmentUpgradeCost(int currentLevel)
+    public static int GetEquipmentUpgradeCost(ItemRarity rarity, int currentLevel)
     {
-        return 50 + Mathf.Max(0, currentLevel - 1) * 45;
+        int lvStep = Mathf.Max(0, currentLevel - 1);
+        switch (rarity)
+        {
+            case ItemRarity.Rare: return 75 + lvStep * 55;
+            case ItemRarity.Epic: return 120 + lvStep * 80;
+            case ItemRarity.Legendary: return 180 + lvStep * 120;
+            default: return 45 + lvStep * 40;
+        }
+    }
+
+    public static int GetEquipmentSellValue(EquipmentDefinition eq, int currentLevel)
+    {
+        int lvStep = Mathf.Max(0, currentLevel - 1);
+        switch (eq.Rarity)
+        {
+            case ItemRarity.Rare: return 50 + lvStep * 20;
+            case ItemRarity.Epic: return 120 + lvStep * 40;
+            case ItemRarity.Legendary: return 250 + lvStep * 80;
+            default: return 20 + lvStep * 10;
+        }
     }
 
     public static float GetEquipmentLevelScale(int level)
@@ -227,13 +297,76 @@ public static class MetaProgressionSystem
         return 1f + (level - 1) * 0.20f;
     }
 
+    public static bool CanRarityFuse(ItemRarity rarity)
+    {
+        return rarity == ItemRarity.Common || rarity == ItemRarity.Rare;
+    }
+
+    public static int GetFuseTargetItemId(int sourceItemId)
+    {
+        if (sourceItemId < 0 || sourceItemId >= Equipments.Length) return -1;
+        EquipmentDefinition src = Equipments[sourceItemId];
+        if (!CanRarityFuse(src.Rarity)) return -1;
+        int targetId = sourceItemId + 6;
+        if (targetId >= Equipments.Length || Equipments[targetId].IsDiamondGachaExclusive) return -1;
+        return targetId;
+    }
+
+    public static int GetFuseGoldCost(ItemRarity sourceRarity)
+    {
+        if (sourceRarity == ItemRarity.Common) return FUSE_COMMON_TO_RARE_COST;
+        if (sourceRarity == ItemRarity.Rare) return FUSE_RARE_TO_EPIC_COST;
+        return 0;
+    }
+
+    public static float GetFuseSuccessRate(ItemRarity sourceRarity)
+    {
+        if (sourceRarity == ItemRarity.Common) return FUSE_COMMON_TO_RARE_CHANCE;
+        if (sourceRarity == ItemRarity.Rare) return FUSE_RARE_TO_EPIC_CHANCE;
+        return 0f;
+    }
+
+    public static string GetRarityDisplayName(ItemRarity rarity)
+    {
+        switch (rarity)
+        {
+            case ItemRarity.Rare: return "Rare";
+            case ItemRarity.Epic: return "Epic";
+            case ItemRarity.Legendary: return "S-Tier";
+            default: return "Common";
+        }
+    }
+
+    public static string GetSetDisplayName(EquipmentSetType setType)
+    {
+        switch (setType)
+        {
+            case EquipmentSetType.FrostVanguard: return "Frost Set";
+            case EquipmentSetType.RoyalPaladin: return "Paladin Set";
+            case EquipmentSetType.CrimsonDragon: return "Dragon S-Set";
+            default: return "Iron Set";
+        }
+    }
+
     public static Color GetRarityColor(ItemRarity rarity)
     {
         switch (rarity)
         {
-            case ItemRarity.Rare: return new Color(0.22f, 0.58f, 0.94f, 1f);
-            case ItemRarity.Epic: return new Color(0.68f, 0.30f, 0.88f, 1f);
-            default: return new Color(0.42f, 0.50f, 0.58f, 1f);
+            case ItemRarity.Rare: return new Color(0.24f, 0.62f, 0.98f, 1f);
+            case ItemRarity.Epic: return new Color(0.72f, 0.34f, 0.94f, 1f);
+            case ItemRarity.Legendary: return new Color(1.00f, 0.42f, 0.14f, 1f);
+            default: return new Color(0.58f, 0.64f, 0.72f, 1f);
+        }
+    }
+
+    public static string GetRarityHex(ItemRarity rarity)
+    {
+        switch (rarity)
+        {
+            case ItemRarity.Rare: return "#60A5FA";
+            case ItemRarity.Epic: return "#C084FC";
+            case ItemRarity.Legendary: return "#FB923C";
+            default: return "#CBD5E1";
         }
     }
 
@@ -254,6 +387,7 @@ public static class MetaProgressionSystem
     public static string BuildEquipmentStatSummary(EquipmentDefinition eq, int level)
     {
         float scale = GetEquipmentLevelScale(Mathf.Max(1, level));
+        float startShieldScale = 1f + (Mathf.Max(1, level) - 1) * 0.10f;
         List<string> parts = new List<string>();
         if (eq.MaxHealth > 0f) parts.Add($"+{Mathf.RoundToInt(eq.MaxHealth * scale)} HP");
         if (eq.Damage > 0f) parts.Add($"+{(eq.Damage * scale):0.#} DMG");
@@ -261,9 +395,70 @@ public static class MetaProgressionSystem
         if (eq.CritRate > 0f) parts.Add($"+{(eq.CritRate * scale):0.#}% Crit");
         if (eq.CritDamage > 0f) parts.Add($"+{Mathf.RoundToInt(eq.CritDamage * scale)}% CDmg");
         if (eq.Dodge > 0f) parts.Add($"+{(eq.Dodge * scale):0.#}% Dodge");
-        if (eq.StartBattleShield > 0f) parts.Add($"Start +{Mathf.RoundToInt(eq.StartBattleShield * scale)} SHD");
-        if (eq.Match4BonusHeal > 0f) parts.Add($"M4+ Heal {Mathf.RoundToInt(eq.Match4BonusHeal * scale)}");
+        if (eq.StartBattleShield > 0f) parts.Add($"Start +{Mathf.RoundToInt(eq.StartBattleShield * startShieldScale)} SHD");
+        if (eq.StartBattleMana > 0f) parts.Add($"Start +{Mathf.RoundToInt(eq.StartBattleMana)} MP");
+        if (eq.Match4BonusHeal > 0f) parts.Add($"M4 Heal +{Mathf.RoundToInt(eq.Match4BonusHeal * scale)}");
         return string.Join(" | ", parts);
+    }
+
+    public static string BuildActiveSetBonusSummary(SecureGameData data)
+    {
+        if (data == null) return "";
+        int[] setCounts = CountEquippedSetPieces(data);
+        List<string> active = new List<string>();
+
+        for (int s = 0; s < setCounts.Length; s++)
+        {
+            if (setCounts[s] < 2) continue;
+            EquipmentSetType st = (EquipmentSetType)s;
+            string hex = st == EquipmentSetType.CrimsonDragon ? "#FB923C"
+                : (st == EquipmentSetType.RoyalPaladin ? "#C084FC"
+                : (st == EquipmentSetType.FrostVanguard ? "#60A5FA" : "#CBD5E1"));
+            int tier = setCounts[s] >= 6 ? 6 : (setCounts[s] >= 4 ? 4 : 2);
+            active.Add($"<color={hex}>{GetSetDisplayName(st)} ({setCounts[s]}/6 · {tier}pc)</color>");
+        }
+
+        return active.Count > 0 ? string.Join("  +  ", active) : "No Set Bonus (Equip 2/4/6 matching pieces)";
+    }
+
+    public static int[] CountEquippedSetPieces(SecureGameData data)
+    {
+        int[] counts = new int[4];
+        if (data == null) return counts;
+        for (int slot = 0; slot < SecureGameData.EQUIPMENT_SLOT_COUNT; slot++)
+        {
+            int uid = data.GetEquippedInstanceUid(slot);
+            if (uid <= 0 || !data.TryGetEquipmentInstance(uid, out EquipmentInstance inst)) continue;
+            if (inst.itemId < 0 || inst.itemId >= Equipments.Length) continue;
+            int setIdx = (int)Equipments[inst.itemId].SetType;
+            if (setIdx >= 0 && setIdx < counts.Length) counts[setIdx]++;
+        }
+        return counts;
+    }
+
+    public static void ApplySetBonuses(int[] setCounts, ref PlayerMetaBonuses bonuses)
+    {
+        if (setCounts == null || setCounts.Length < 4) return;
+
+        // Iron Knight (Common)
+        if (setCounts[0] >= 2) bonuses.MaxHealth += 15f;
+        if (setCounts[0] >= 4) bonuses.Damage += 2.5f;
+        if (setCounts[0] >= 6) bonuses.StartBattleShield += 12f;
+
+        // Frost Vanguard (Rare)
+        if (setCounts[1] >= 2) { bonuses.MaxHealth += 25f; bonuses.Shield += 5f; }
+        if (setCounts[1] >= 4) { bonuses.Damage += 4.0f; bonuses.CritRate += 3.0f; }
+        if (setCounts[1] >= 6) { bonuses.StartBattleMana += 10f; bonuses.GemPowerBonusPercent += 0.05f; }
+
+        // Royal Paladin (Epic)
+        if (setCounts[2] >= 2) { bonuses.MaxHealth += 40f; bonuses.Shield += 8f; }
+        if (setCounts[2] >= 4) { bonuses.Damage += 6.0f; bonuses.CritRate += 5.0f; }
+        if (setCounts[2] >= 6) { bonuses.StartBattleMana += 15f; bonuses.GemPowerBonusPercent += 0.08f; }
+
+        // Crimson Dragon (S-Tier Legendary — Độc quyền Kim Cương; StartMana tối đa 50 MP với full 6 món)
+        if (setCounts[3] >= 2) { bonuses.MaxHealth += 60f; bonuses.Damage += 6.0f; }
+        if (setCounts[3] >= 4) { bonuses.CritRate += 8.0f; bonuses.GemPowerBonusPercent += 0.12f; }
+        if (setCounts[3] >= 6) { bonuses.StartBattleMana += 25f; bonuses.Match4BonusHeal += 8f; }
     }
 
     public static PlayerMetaBonuses CalculatePlayerBonuses(SecureGameData data)
@@ -271,7 +466,7 @@ public static class MetaProgressionSystem
         PlayerMetaBonuses bonuses = new PlayerMetaBonuses();
         if (data == null) return bonuses;
 
-        // 1. Thưởng chỉ số nền từ PlayerLevel (Level 1 = +0 để giữ chuẩn cân bằng ban đầu)
+        // 1. Chỉ số nền từ PlayerLevel
         int extraLevels = Mathf.Max(0, data.PlayerLevel - 1);
         bonuses.MaxHealth += extraLevels * 8f;
         bonuses.Damage += extraLevels * 1.2f;
@@ -288,17 +483,17 @@ public static class MetaProgressionSystem
         bonuses.Shield += defLv * 2f;
         bonuses.GemPowerBonusPercent += gemLv * 0.05f;
 
-        // 3. Thưởng từ các Trang bị đang mặc (6 ô)
+        // 3. Thưởng từ 6 ô trang bị đang mặc (StartBattleMana giữ phẳng, StartBattleShield tăng 10%/Lv)
+        int[] setCounts = new int[4];
         for (int slot = 0; slot < SecureGameData.EQUIPMENT_SLOT_COUNT; slot++)
         {
-            int itemId = data.GetEquippedItemId(slot);
-            if (itemId < 0 || itemId >= Equipments.Length) continue;
+            int uid = data.GetEquippedInstanceUid(slot);
+            if (uid <= 0 || !data.TryGetEquipmentInstance(uid, out EquipmentInstance inst)) continue;
+            if (inst.itemId < 0 || inst.itemId >= Equipments.Length || inst.level <= 0) continue;
 
-            int eqLevel = data.GetEquipmentLevel(itemId);
-            if (eqLevel <= 0) continue;
-
-            EquipmentDefinition eq = Equipments[itemId];
-            float scale = GetEquipmentLevelScale(eqLevel);
+            EquipmentDefinition eq = Equipments[inst.itemId];
+            float scale = GetEquipmentLevelScale(inst.level);
+            float startShieldScale = 1f + (inst.level - 1) * 0.10f;
 
             bonuses.MaxHealth += eq.MaxHealth * scale;
             bonuses.Shield += eq.Shield * scale;
@@ -306,9 +501,16 @@ public static class MetaProgressionSystem
             bonuses.CritRate += eq.CritRate * scale;
             bonuses.CritDamage += eq.CritDamage * scale;
             bonuses.Dodge += eq.Dodge * scale;
-            bonuses.StartBattleShield += eq.StartBattleShield * scale;
+            bonuses.StartBattleShield += eq.StartBattleShield * startShieldScale;
             bonuses.Match4BonusHeal += eq.Match4BonusHeal * scale;
+            bonuses.StartBattleMana += eq.StartBattleMana;
+
+            int setIdx = (int)eq.SetType;
+            if (setIdx >= 0 && setIdx < setCounts.Length) setCounts[setIdx]++;
         }
+
+        // 4. Kích hoạt Set Bonus 2 / 4 / 6 món
+        ApplySetBonuses(setCounts, ref bonuses);
 
         return bonuses;
     }
@@ -335,7 +537,8 @@ public static class MetaProgressionSystem
             CritDamage = Mathf.Round(Mathf.Min(140f, baseCritDmg + b.CritDamage) * 10f) / 10f,
             Dodge = Mathf.Round(Mathf.Min(35f, baseDodge + b.Dodge) * 10f) / 10f,
             GemPowerBonusPercent = b.GemPowerBonusPercent,
-            Match4BonusHeal = b.Match4BonusHeal
+            Match4BonusHeal = b.Match4BonusHeal,
+            StartBattleMana = Mathf.Clamp(b.StartBattleMana, 0f, 100f)
         };
     }
 
@@ -365,111 +568,360 @@ public static class MetaProgressionSystem
         return true;
     }
 
-    public static bool TryToggleEquip(int itemId, out string feedback)
+    public static bool TryToggleEquipInstance(int uid, out string feedback)
     {
         feedback = "";
         SecureGameData data = DataManager.Instance?.GameData;
-        if (data == null || itemId < 0 || itemId >= Equipments.Length) return false;
-        if (data.GetEquipmentLevel(itemId) <= 0) return false;
+        if (data == null || !data.TryGetEquipmentInstance(uid, out EquipmentInstance inst)) return false;
 
-        EquipmentDefinition eq = Equipments[itemId];
+        EquipmentDefinition eq = Equipments[inst.itemId];
         int slot = (int)eq.Slot;
-        int currentlyEquipped = data.GetEquippedItemId(slot);
+        int currentlyEquippedUid = data.GetEquippedInstanceUid(slot);
 
-        if (currentlyEquipped == itemId)
+        if (currentlyEquippedUid == uid)
         {
-            data.SetEquippedItemId(slot, -1);
+            data.SetEquippedInstanceUid(slot, -1);
             feedback = $"Unequipped {eq.Name}";
         }
         else
         {
-            data.SetEquippedItemId(slot, itemId);
-            feedback = $"Equipped {eq.Name}!";
+            data.SetEquippedInstanceUid(slot, uid);
+            feedback = $"Equipped {eq.Name} (Lv.{inst.level})!";
         }
         return true;
     }
 
-    public static bool TryUpgradeEquipment(int itemId, out string feedback)
+    public static bool TryUpgradeEquipmentInstance(int uid, out string feedback)
     {
         feedback = "";
         SecureGameData data = DataManager.Instance?.GameData;
-        if (data == null || itemId < 0 || itemId >= Equipments.Length) return false;
+        if (data == null || !data.TryGetEquipmentInstance(uid, out EquipmentInstance inst)) return false;
 
-        int curLv = data.GetEquipmentLevel(itemId);
-        if (curLv <= 0) return false;
-        if (curLv >= MAX_EQUIPMENT_LEVEL)
+        EquipmentDefinition eq = Equipments[inst.itemId];
+        if (inst.level >= MAX_EQUIPMENT_LEVEL)
         {
-            feedback = $"{Equipments[itemId].Name} is MAX Lv.{MAX_EQUIPMENT_LEVEL}!";
+            feedback = $"{eq.Name} is MAX Lv.{MAX_EQUIPMENT_LEVEL}!";
             return false;
         }
 
-        int cost = GetEquipmentUpgradeCost(curLv);
+        int cost = GetEquipmentUpgradeCost(eq.Rarity, inst.level);
         if (!data.TrySpendGold(cost))
         {
             feedback = $"Need {cost} Gold to upgrade!";
             return false;
         }
 
-        data.GrantOrUpgradeEquipment(itemId, MAX_EQUIPMENT_LEVEL);
-        feedback = $"{Equipments[itemId].Name} -> Lv.{curLv + 1}!";
+        data.SetEquipmentInstanceLevel(uid, inst.level + 1);
+        feedback = $"{eq.Name} -> Lv.{inst.level + 1}!";
+        return true;
+    }
+
+    public static bool TrySellEquipmentInstance(int uid, out int goldEarned, out string feedback)
+    {
+        return TrySellEquipmentInstance(DataManager.Instance?.GameData, uid, out goldEarned, out feedback);
+    }
+
+    public static bool TrySellEquipmentInstance(SecureGameData data, int uid, out int goldEarned, out string feedback, bool persist = true)
+    {
+        goldEarned = 0;
+        feedback = "";
+        if (data == null || !data.TryGetEquipmentInstance(uid, out EquipmentInstance inst)) return false;
+
+        if (data.IsInstanceEquipped(uid))
+        {
+            feedback = "Unequip item before selling!";
+            return false;
+        }
+
+        EquipmentDefinition eq = Equipments[inst.itemId];
+        goldEarned = GetEquipmentSellValue(eq, inst.level);
+
+        if (!data.RemoveEquipmentInstance(uid, saveAndNotify: false)) return false;
+        data.AddResources(goldEarned, 0, 0);
+        if (persist)
+        {
+            data.Save();
+            ObserverManager<EventID>.PostEvent(EventID.OnMetaProgressionChanged);
+        }
+
+        feedback = $"Sold {eq.Name} for +{goldEarned} G!";
+        return true;
+    }
+
+    /// <summary>
+    /// Kiểm tra món trang bị đang chọn có đủ 2 món nguyên liệu phụ cùng loại (chưa mặc) để thực hiện Ghép 3->1 hay không.
+    /// </summary>
+    public static int CountAvailableFuseFodder(SecureGameData data, int primaryUid)
+    {
+        if (data == null || !data.TryGetEquipmentInstance(primaryUid, out EquipmentInstance primary)) return 0;
+        int fodder = 0;
+        IReadOnlyList<EquipmentInstance> bag = data.InventoryItems;
+        for (int i = 0; i < bag.Count; i++)
+        {
+            if (bag[i].uid == primaryUid) continue;
+            if (bag[i].itemId != primary.itemId) continue;
+            if (data.IsInstanceEquipped(bag[i].uid)) continue;
+            fodder++;
+        }
+        return fodder;
+    }
+
+    public static bool TryFuseEquipmentInstance(int primaryUid, out bool fuseSucceeded, out int resultUid, out string feedback)
+    {
+        return TryFuseEquipmentInstance(
+            DataManager.Instance?.GameData,
+            primaryUid,
+            () => Random.value,
+            out fuseSucceeded,
+            out resultUid,
+            out feedback,
+            persist: true);
+    }
+
+    /// <summary>
+    /// Ghép 3 món rời cùng loại lên 1 món bậc kế tiếp (Common->Rare: 70% / 40G; Rare->Epic: 55% / 100G).
+    /// KHÔNG cho phép ghép từ Epic lên S-Tier Legendary (độc quyền Rương Kim Cương).
+    /// Khi XỊT: mất phí Gold + vỡ 2 món nguyên liệu phụ, giữ lại 1 món gốc để tránh kẹt slot đang mặc.
+    /// </summary>
+    public static bool TryFuseEquipmentInstance(
+        SecureGameData data,
+        int primaryUid,
+        System.Func<float> roll01,
+        out bool fuseSucceeded,
+        out int resultUid,
+        out string feedback,
+        bool persist = true)
+    {
+        fuseSucceeded = false;
+        resultUid = primaryUid;
+        feedback = "";
+
+        if (data == null || !data.TryGetEquipmentInstance(primaryUid, out EquipmentInstance primary)) return false;
+        EquipmentDefinition srcDef = Equipments[primary.itemId];
+
+        if (srcDef.IsDiamondGachaExclusive || srcDef.Rarity == ItemRarity.Legendary)
+        {
+            feedback = "S-Tier Dragon gear cannot be fused!";
+            return false;
+        }
+
+        int targetItemId = GetFuseTargetItemId(primary.itemId);
+        if (targetItemId < 0)
+        {
+            feedback = "Epic is max fuse tier! Pull Dragon Chest for S-Tier.";
+            return false;
+        }
+
+        // Tìm 2 bản sao phụ cùng itemId (ưu tiên cấp thấp nhất, không đụng món đang mặc)
+        List<EquipmentInstance> fodderCandidates = new List<EquipmentInstance>();
+        IReadOnlyList<EquipmentInstance> bag = data.InventoryItems;
+        for (int i = 0; i < bag.Count; i++)
+        {
+            if (bag[i].uid == primaryUid) continue;
+            if (bag[i].itemId != primary.itemId) continue;
+            if (data.IsInstanceEquipped(bag[i].uid)) continue;
+            fodderCandidates.Add(bag[i]);
+        }
+
+        if (fodderCandidates.Count < 2)
+        {
+            feedback = $"Need 3x {srcDef.Name} ({fodderCandidates.Count + 1}/3) to fuse!";
+            return false;
+        }
+
+        int goldCost = GetFuseGoldCost(srcDef.Rarity);
+        if (data.Gold < goldCost)
+        {
+            feedback = $"Need {goldCost} Gold to forge!";
+            return false;
+        }
+
+        if (persist)
+        {
+            if (!data.TrySpendGold(goldCost))
+            {
+                feedback = $"Need {goldCost} Gold to forge!";
+                return false;
+            }
+        }
+        else
+        {
+            data.Gold -= goldCost;
+        }
+
+        fodderCandidates.Sort((a, b) => a.level.CompareTo(b.level));
+        int fodderUid1 = fodderCandidates[0].uid;
+        int fodderUid2 = fodderCandidates[1].uid;
+
+        // Luôn tiêu hủy 2 món phụ trước (dù thành công hay xịt đều bay phôi!)
+        data.RemoveEquipmentInstance(fodderUid1, saveAndNotify: false);
+        data.RemoveEquipmentInstance(fodderUid2, saveAndNotify: false);
+
+        float successRate = GetFuseSuccessRate(srcDef.Rarity);
+        float rolled = roll01 != null ? roll01() : Random.value;
+
+        if (rolled < successRate)
+        {
+            bool wasEquipped = data.IsInstanceEquipped(primaryUid);
+            int slot = (int)srcDef.Slot;
+
+            data.RemoveEquipmentInstance(primaryUid, saveAndNotify: false);
+            int forgedUid = data.AddEquipmentInstance(targetItemId, 1, saveAndNotify: false);
+            if (wasEquipped && forgedUid > 0)
+            {
+                data.SetEquippedInstanceUid(slot, forgedUid, saveAndNotify: false);
+            }
+
+            fuseSucceeded = true;
+            resultUid = forgedUid;
+            feedback = $"FORGE SUCCESS! Created {Equipments[targetItemId].Name}!";
+        }
+        else
+        {
+            fuseSucceeded = false;
+            resultUid = primaryUid;
+            feedback = $"FORGE FAILED! Lost {goldCost}G & 2x {srcDef.Name}!";
+        }
+
+        if (persist)
+        {
+            data.Save();
+            ObserverManager<EventID>.PostEvent(EventID.OnMetaProgressionChanged);
+        }
         return true;
     }
 
     public static bool TryPurchaseShopOffer(ShopOfferDefinition offer, out string feedback)
     {
+        return TryPurchaseShopOffer(offer, out feedback, out _);
+    }
+
+    public static bool TryPurchaseShopOffer(ShopOfferDefinition offer, out string feedback, out List<int> pulledItemIds)
+    {
+        return TryPurchaseShopOffer(
+            DataManager.Instance?.GameData,
+            offer,
+            () => Random.value,
+            (min, max) => Random.Range(min, max),
+            out feedback,
+            out pulledItemIds,
+            persist: true);
+    }
+
+    public static bool TryPurchaseShopOffer(
+        SecureGameData data,
+        ShopOfferDefinition offer,
+        System.Func<float> roll01,
+        System.Func<int, int, int> rollRange,
+        out string feedback,
+        out List<int> pulledItemIds,
+        bool persist = true)
+    {
         feedback = "";
-        SecureGameData data = DataManager.Instance?.GameData;
+        pulledItemIds = null;
         if (data == null) return false;
 
-        if (offer.RewardType == ShopRewardType.SpecificEquipment)
+        int requiredBagSlots = GetOfferRequiredBagSlots(offer.RewardType);
+        if (requiredBagSlots > 0 && data.FreeBagSlots < requiredBagSlots)
         {
-            int eqLv = data.GetEquipmentLevel(offer.RewardParam);
-            if (eqLv >= MAX_EQUIPMENT_LEVEL)
-            {
-                feedback = $"{Equipments[offer.RewardParam].Name} is already MAX!";
-                return false;
-            }
+            feedback = $"Bag Full ({data.BagCount}/{SecureGameData.MAX_BAG_CAPACITY})! Need {requiredBagSlots} free slot(s).";
+            return false;
         }
 
-        bool paid = offer.UsesDiamond ? data.TrySpendDiamond(offer.Price) : data.TrySpendGold(offer.Price);
-        if (!paid)
+        if (offer.UsesDiamond)
         {
-            feedback = offer.UsesDiamond ? $"Need {offer.Price} Diamonds!" : $"Need {offer.Price} Gold!";
-            return false;
+            if (data.Diamond < offer.Price)
+            {
+                feedback = $"Need {offer.Price} Diamonds!";
+                return false;
+            }
+            if (persist) data.TrySpendDiamond(offer.Price);
+            else data.Diamond -= offer.Price;
+        }
+        else
+        {
+            if (data.Gold < offer.Price)
+            {
+                feedback = $"Need {offer.Price} Gold!";
+                return false;
+            }
+            if (persist) data.TrySpendGold(offer.Price);
+            else data.Gold -= offer.Price;
         }
 
         switch (offer.RewardType)
         {
             case ShopRewardType.Gold:
                 data.AddResources(offer.RewardParam, 0, 0);
-                data.Save();
+                if (persist) data.Save();
                 feedback = $"Received +{offer.RewardParam} Gold!";
                 break;
 
             case ShopRewardType.Exp:
                 data.AddResources(0, 0, offer.RewardParam);
-                data.Save();
+                if (persist) data.Save();
                 feedback = $"Received +{offer.RewardParam} EXP!";
                 break;
 
             case ShopRewardType.SpecificEquipment:
-                data.GrantOrUpgradeEquipment(offer.RewardParam, MAX_EQUIPMENT_LEVEL);
-                feedback = $"Got {Equipments[offer.RewardParam].Name} (Lv.{data.GetEquipmentLevel(offer.RewardParam)})!";
-                break;
-
-            case ShopRewardType.CommonEquipmentChest:
             {
-                int rolled = RollChestItem(false);
-                data.GrantOrUpgradeEquipment(rolled, MAX_EQUIPMENT_LEVEL);
-                feedback = $"Chest: {Equipments[rolled].Name} (Lv.{data.GetEquipmentLevel(rolled)})!";
+                int itemId = Mathf.Clamp(offer.RewardParam, 0, Equipments.Length - 1);
+                data.AddEquipmentInstance(itemId, 1, saveAndNotify: false);
+                pulledItemIds = new List<int> { itemId };
+                if (persist)
+                {
+                    data.Save();
+                    ObserverManager<EventID>.PostEvent(EventID.OnMetaProgressionChanged);
+                }
+                feedback = $"Bought {Equipments[itemId].Name}!";
                 break;
             }
 
-            case ShopRewardType.EpicEquipmentChest:
+            case ShopRewardType.GoldChestSingle:
+            case ShopRewardType.GoldChestTriple:
             {
-                int rolled = RollChestItem(true);
-                data.GrantOrUpgradeEquipment(rolled, MAX_EQUIPMENT_LEVEL);
-                feedback = $"Epic Chest: {Equipments[rolled].Name} (Lv.{data.GetEquipmentLevel(rolled)})!";
+                int rolls = offer.RewardType == ShopRewardType.GoldChestTriple ? 3 : 1;
+                pulledItemIds = new List<int>(rolls);
+                for (int i = 0; i < rolls; i++)
+                {
+                    int rolledId = RollGoldChestItem(roll01, rollRange);
+                    data.AddEquipmentInstance(rolledId, 1, saveAndNotify: false);
+                    pulledItemIds.Add(rolledId);
+                }
+                if (persist)
+                {
+                    data.Save();
+                    ObserverManager<EventID>.PostEvent(EventID.OnMetaProgressionChanged);
+                }
+                feedback = rolls == 1
+                    ? $"Iron Chest: {Equipments[pulledItemIds[0]].Name}!"
+                    : $"Iron Chest x3: Got {rolls} items!";
+                break;
+            }
+
+            case ShopRewardType.DiamondChestSingle:
+            case ShopRewardType.DiamondChestFive:
+            {
+                int rolls = offer.RewardType == ShopRewardType.DiamondChestFive ? 5 : 1;
+                pulledItemIds = new List<int>(rolls);
+                int sTierHits = 0;
+                for (int i = 0; i < rolls; i++)
+                {
+                    int rolledId = RollDiamondChestItem(data, roll01, rollRange);
+                    if (Equipments[rolledId].Rarity == ItemRarity.Legendary) sTierHits++;
+                    data.AddEquipmentInstance(rolledId, 1, saveAndNotify: false);
+                    pulledItemIds.Add(rolledId);
+                }
+                if (persist)
+                {
+                    data.Save();
+                    ObserverManager<EventID>.PostEvent(EventID.OnMetaProgressionChanged);
+                }
+                feedback = sTierHits > 0
+                    ? $"JACKPOT! Pulled {sTierHits}x S-Tier Dragon Gear!"
+                    : (rolls == 1
+                        ? $"Dragon Chest: {Equipments[pulledItemIds[0]].Name} (Pity {data.DiamondChestPity}/{DIAMOND_CHEST_PITY_MAX})"
+                        : $"Dragon Chest x5! (Pity {data.DiamondChestPity}/{DIAMOND_CHEST_PITY_MAX})");
                 break;
             }
         }
@@ -477,23 +929,178 @@ public static class MetaProgressionSystem
         return true;
     }
 
-    private static int RollChestItem(bool epicOnly)
+    public static int GetOfferRequiredBagSlots(ShopRewardType type)
     {
-        List<int> pool = new List<int>();
+        switch (type)
+        {
+            case ShopRewardType.SpecificEquipment: return 1;
+            case ShopRewardType.GoldChestSingle: return 1;
+            case ShopRewardType.GoldChestTriple: return 3;
+            case ShopRewardType.DiamondChestSingle: return 1;
+            case ShopRewardType.DiamondChestFive: return 5;
+            default: return 0;
+        }
+    }
+
+    /// <summary>
+    /// Rương Vàng: Common 78% / Rare 20% / Epic 2% — TUYỆT ĐỐI 0% S-Tier.
+    /// </summary>
+    public static int RollGoldChestItem(System.Func<float> roll01, System.Func<int, int, int> rollRange)
+    {
+        float r = roll01 != null ? roll01() : Random.value;
+        ItemRarity targetRarity = r < 0.78f ? ItemRarity.Common : (r < 0.98f ? ItemRarity.Rare : ItemRarity.Epic);
+        return PickRandomItemByRarity(targetRarity, allowGachaExclusive: false, rollRange);
+    }
+
+    /// <summary>
+    /// Rương Kim Cương: Rare 55% / Epic 33% / S-Tier Legendary 12% + Pity 10 lượt chắc chắn nổ S-Tier.
+    /// </summary>
+    public static int RollDiamondChestItem(SecureGameData data, System.Func<float> roll01, System.Func<int, int, int> rollRange)
+    {
+        int nextPity = (data != null ? data.DiamondChestPity : 0) + 1;
+        bool pityTriggered = nextPity >= DIAMOND_CHEST_PITY_MAX;
+        float r = roll01 != null ? roll01() : Random.value;
+
+        ItemRarity targetRarity;
+        if (pityTriggered || r < 0.12f)
+        {
+            targetRarity = ItemRarity.Legendary;
+            if (data != null) data.DiamondChestPity = 0;
+        }
+        else if (r < 0.45f) // 0.12..0.45 = 33% Epic
+        {
+            targetRarity = ItemRarity.Epic;
+            if (data != null) data.DiamondChestPity = nextPity;
+        }
+        else // 55% Rare
+        {
+            targetRarity = ItemRarity.Rare;
+            if (data != null) data.DiamondChestPity = nextPity;
+        }
+
+        return PickRandomItemByRarity(targetRarity, allowGachaExclusive: true, rollRange);
+    }
+
+    /// <summary>
+    /// Rơi trang bị ngẫu nhiên khi thắng Campaign (KHÔNG đảm bảo rơi 100%, 0% S-Tier).
+    /// </summary>
+    public static BattleEquipmentDropResult TryRollCampaignEquipmentDrop(
+        SecureGameData data,
+        int levelId,
+        bool isBossLevel,
+        bool isFirstClear,
+        System.Func<float> roll01 = null,
+        System.Func<int, int, int> rollRange = null,
+        bool persist = true)
+    {
+        BattleEquipmentDropResult result = default;
+        if (data == null) return result;
+
+        float dropChance;
+        if (isBossLevel) dropChance = isFirstClear ? 0.55f : 0.45f;
+        else if (levelId >= 3) dropChance = isFirstClear ? 0.40f : 0.32f;
+        else dropChance = isFirstClear ? 0.35f : 0.28f;
+
+        float rDrop = roll01 != null ? roll01() : Random.value;
+        if (rDrop >= dropChance) return result;
+
+        float rTier = roll01 != null ? roll01() : Random.value;
+        ItemRarity rarity;
+        if (isBossLevel)
+        {
+            rarity = rTier < 0.32f ? ItemRarity.Epic : ItemRarity.Rare;
+        }
+        else if (levelId >= 3)
+        {
+            rarity = rTier < 0.45f ? ItemRarity.Rare : ItemRarity.Common;
+        }
+        else
+        {
+            rarity = rTier < 0.15f ? ItemRarity.Rare : ItemRarity.Common;
+        }
+
+        int itemId = PickRandomItemByRarity(rarity, allowGachaExclusive: false, rollRange);
+        return GrantBattleDropIntoBag(data, itemId, persist);
+    }
+
+    /// <summary>
+    /// Rơi trang bị ngẫu nhiên cho Endless Mode (từ Round >= 2, tối đa 65%, 0% S-Tier).
+    /// </summary>
+    public static BattleEquipmentDropResult TryRollEndlessEquipmentDrop(
+        SecureGameData data,
+        int clearedRounds,
+        System.Func<float> roll01 = null,
+        System.Func<int, int, int> rollRange = null,
+        bool persist = true)
+    {
+        BattleEquipmentDropResult result = default;
+        if (data == null || clearedRounds < 2) return result;
+
+        float dropChance = Mathf.Clamp(0.18f + clearedRounds * 0.045f, 0.22f, 0.65f);
+        float rDrop = roll01 != null ? roll01() : Random.value;
+        if (rDrop >= dropChance) return result;
+
+        float rTier = roll01 != null ? roll01() : Random.value;
+        ItemRarity rarity;
+        if (clearedRounds >= 10)
+        {
+            rarity = rTier < 0.55f ? ItemRarity.Epic : ItemRarity.Rare;
+        }
+        else if (clearedRounds >= 5)
+        {
+            rarity = rTier < 0.20f ? ItemRarity.Epic : (rTier < 0.75f ? ItemRarity.Rare : ItemRarity.Common);
+        }
+        else
+        {
+            rarity = rTier < 0.30f ? ItemRarity.Rare : ItemRarity.Common;
+        }
+
+        int itemId = PickRandomItemByRarity(rarity, allowGachaExclusive: false, rollRange);
+        return GrantBattleDropIntoBag(data, itemId, persist);
+    }
+
+    private static BattleEquipmentDropResult GrantBattleDropIntoBag(SecureGameData data, int itemId, bool persist)
+    {
+        BattleEquipmentDropResult result = new BattleEquipmentDropResult
+        {
+            Dropped = true,
+            ItemId = itemId
+        };
+
+        if (!data.IsBagFull)
+        {
+            result.InstanceUid = data.AddEquipmentInstance(itemId, 1, saveAndNotify: false);
+            result.AutoSalvagedBagFull = false;
+        }
+        else
+        {
+            // Túi đầy 24/24: tự thanh lý sang Gold giá thấp để không mất trắng nhưng vẫn tạo áp lực dọn túi
+            int salvageGold = GetEquipmentSellValue(Equipments[itemId], 1);
+            data.AddResources(salvageGold, 0, 0);
+            result.AutoSalvagedBagFull = true;
+            result.SalvageGold = salvageGold;
+        }
+
+        if (persist)
+        {
+            data.Save();
+            ObserverManager<EventID>.PostEvent(EventID.OnMetaProgressionChanged);
+        }
+        return result;
+    }
+
+    private static int PickRandomItemByRarity(ItemRarity rarity, bool allowGachaExclusive, System.Func<int, int, int> rollRange)
+    {
+        List<int> pool = new List<int>(6);
         for (int i = 0; i < Equipments.Length; i++)
         {
-            if (epicOnly)
-            {
-                if (Equipments[i].Rarity == ItemRarity.Rare || Equipments[i].Rarity == ItemRarity.Epic)
-                    pool.Add(i);
-            }
-            else
-            {
-                if (Equipments[i].Rarity == ItemRarity.Common || Equipments[i].Rarity == ItemRarity.Rare)
-                    pool.Add(i);
-            }
+            if (Equipments[i].Rarity != rarity) continue;
+            if (!allowGachaExclusive && Equipments[i].IsDiamondGachaExclusive) continue;
+            pool.Add(i);
         }
-        return pool.Count > 0 ? pool[Random.Range(0, pool.Count)] : 0;
+        if (pool.Count == 0) return 0;
+        int idx = rollRange != null ? rollRange(0, pool.Count) : Random.Range(0, pool.Count);
+        return pool[Mathf.Clamp(idx, 0, pool.Count - 1)];
     }
 
     public static int GetMilestoneCurrentProgress(RewardMilestoneDefinition milestone, SecureGameData data)
@@ -522,14 +1129,22 @@ public static class MetaProgressionSystem
             return false;
         }
 
-        data.AddResources(m.GoldReward, m.DiamondReward, 0);
-        if (m.BonusEquipmentId >= 0 && m.BonusEquipmentId < Equipments.Length)
+        bool grantsEquip = m.BonusEquipmentId >= 0 && m.BonusEquipmentId < Equipments.Length;
+        if (grantsEquip && data.IsBagFull)
         {
-            data.GrantOrUpgradeEquipment(m.BonusEquipmentId, MAX_EQUIPMENT_LEVEL);
+            feedback = $"Bag Full ({data.BagCount}/{SecureGameData.MAX_BAG_CAPACITY})! Free 1 slot to claim gear.";
+            return false;
+        }
+
+        data.AddResources(m.GoldReward, m.DiamondReward, 0);
+        if (grantsEquip)
+        {
+            data.AddEquipmentInstance(m.BonusEquipmentId, 1, saveAndNotify: false);
         }
         data.MarkRewardClaimed(milestoneIndex);
+        ObserverManager<EventID>.PostEvent(EventID.OnMetaProgressionChanged);
 
-        feedback = m.BonusEquipmentId >= 0
+        feedback = grantsEquip
             ? $"Claimed +{m.GoldReward}G, +{m.DiamondReward}D & {Equipments[m.BonusEquipmentId].Name}!"
             : $"Claimed +{m.GoldReward}G & +{m.DiamondReward}D!";
         return true;
@@ -566,27 +1181,36 @@ public static class MetaProgressionSystem
     public static bool HasActionableEquipment(SecureGameData data)
     {
         if (data == null) return false;
+        IReadOnlyList<EquipmentInstance> bag = data.InventoryItems;
 
-        // 1. Có ô trang bị đang trống mà kho đồ có món cùng loại
+        // 1. Có ô đang trống mà túi có món cùng loại
         for (int slot = 0; slot < SecureGameData.EQUIPMENT_SLOT_COUNT; slot++)
         {
-            if (data.GetEquippedItemId(slot) >= 0) continue;
-            for (int i = 0; i < Equipments.Length; i++)
+            if (data.GetEquippedInstanceUid(slot) > 0) continue;
+            for (int i = 0; i < bag.Count; i++)
             {
-                if ((int)Equipments[i].Slot == slot && data.GetEquipmentLevel(i) > 0)
-                {
-                    return true;
-                }
+                if ((int)Equipments[bag[i].itemId].Slot == slot) return true;
             }
         }
 
-        // 2. Có món đang mặc chưa đạt cấp tối đa và đủ Vàng nâng cấp
+        // 2. Có món trong túi đủ 3 bản sao giống nhau để ghép + đủ phí Gold
+        for (int i = 0; i < bag.Count; i++)
+        {
+            EquipmentDefinition eq = Equipments[bag[i].itemId];
+            if (!CanRarityFuse(eq.Rarity)) continue;
+            if (data.Gold >= GetFuseGoldCost(eq.Rarity) && CountAvailableFuseFodder(data, bag[i].uid) >= 2)
+            {
+                return true;
+            }
+        }
+
+        // 3. Có món đang mặc nâng được bằng Gold
         for (int slot = 0; slot < SecureGameData.EQUIPMENT_SLOT_COUNT; slot++)
         {
-            int itemId = data.GetEquippedItemId(slot);
-            if (itemId < 0 || itemId >= Equipments.Length) continue;
-            int lv = data.GetEquipmentLevel(itemId);
-            if (lv > 0 && lv < MAX_EQUIPMENT_LEVEL && data.Gold >= GetEquipmentUpgradeCost(lv))
+            int uid = data.GetEquippedInstanceUid(slot);
+            if (uid <= 0 || !data.TryGetEquipmentInstance(uid, out EquipmentInstance inst)) continue;
+            EquipmentDefinition eq = Equipments[inst.itemId];
+            if (inst.level < MAX_EQUIPMENT_LEVEL && data.Gold >= GetEquipmentUpgradeCost(eq.Rarity, inst.level))
             {
                 return true;
             }

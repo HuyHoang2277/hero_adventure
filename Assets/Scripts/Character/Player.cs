@@ -34,6 +34,7 @@ public class Player : BaseCharacter
 
         GemPowerMultiplier = 1f + bonuses.GemPowerBonusPercent;
         Match4BonusHeal = bonuses.Match4BonusHeal;
+        currentMana = Mathf.Clamp(currentMana + bonuses.StartBattleMana, 0f, maxMana);
 
         BroadcastUIUpdate();
     }
@@ -53,6 +54,7 @@ public class Player : BaseCharacter
         if (worldHUD != null)
         {
             worldHUD.RefreshStats(currentHealth, currentMaxHealth, currentShield);
+            worldHUD.RefreshMana(currentMana, maxMana);
         }
         ObserverManager<EventID>.PostEvent(EventID.OnUpdatePlayerStats, this);
     }

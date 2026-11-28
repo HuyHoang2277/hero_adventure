@@ -62,6 +62,7 @@ public class GameSceneManager : Singleton<GameSceneManager>
 
     public void Start()
     {
+        PolishTopBarLayout();
         ShowMainMenu();
         AudioManager.Instance?.PlayMusicInMenu();
 
@@ -107,11 +108,220 @@ public class GameSceneManager : Singleton<GameSceneManager>
         if (topBarLevelText != null) topBarLevelText.text = $"{data.PlayerLevel}";
         
         int maxExp = data.PlayerLevel * 100;
-        if (topBarExpText != null) topBarExpText.text = $"{data.CurrentExp}/{maxExp}";
+        if (topBarExpText != null) topBarExpText.text = $"{data.CurrentExp}/{maxExp} XP";
         if (topBarExpFill != null) topBarExpFill.fillAmount = (float)data.CurrentExp / maxExp;
 
         if (topBarGoldText != null) topBarGoldText.text = data.Gold.ToString();
         if (topBarDiamondText != null) topBarDiamondText.text = data.Diamond.ToString();
+    }
+
+    /// <summary>
+    /// Chuẩn hóa thanh TopBar cho gọn gàng: ẩn nút '+' thừa ở Tiền/KC, thu gọn 2 hộp tài nguyên
+    /// và làm mảnh lại cụm Level + thanh XP bằng bộ sprite 9-slice MetaSkin.
+    /// </summary>
+    private void PolishTopBarLayout()
+    {
+        // 1. Gọn hóa cụm Tiền (Gold) và Kim Cương (Diamond) bên phải
+        PolishCurrencyPill(topBarGoldText, -252f, 192f, "shop_gold", Color.white);
+        PolishCurrencyPill(topBarDiamondText, -50f, 186f, "shop_diamond", new Color(0.76f, 0.94f, 1f, 1f));
+
+        // 2. Gọn hóa cụm Level Badge + thanh XP bên trái
+        Transform levelBarTf = topBarExpFill != null ? topBarExpFill.transform.parent : null;
+        Transform levelFrameTf = topBarLevelText != null ? topBarLevelText.transform.parent : null;
+        Transform levelRoot = levelBarTf != null ? levelBarTf.parent : (levelFrameTf != null ? levelFrameTf.parent : null);
+
+        if (levelRoot != null)
+        {
+            RectTransform rootRt = levelRoot.GetComponent<RectTransform>();
+            if (rootRt != null)
+            {
+                rootRt.anchorMin = new Vector2(0f, 0.5f);
+                rootRt.anchorMax = new Vector2(0f, 0.5f);
+                rootRt.pivot = new Vector2(0f, 0.5f);
+                rootRt.sizeDelta = new Vector2(390f, 76f);
+                rootRt.anchoredPosition = new Vector2(54f, 0f);
+            }
+        }
+
+        if (levelFrameTf != null)
+        {
+            RectTransform frameRt = levelFrameTf.GetComponent<RectTransform>();
+            if (frameRt != null)
+            {
+                frameRt.anchorMin = new Vector2(0f, 0.5f);
+                frameRt.anchorMax = new Vector2(0f, 0.5f);
+                frameRt.pivot = new Vector2(0f, 0.5f);
+                frameRt.sizeDelta = new Vector2(74f, 74f);
+                frameRt.anchoredPosition = Vector2.zero;
+            }
+
+            Transform oldRedBorder = levelFrameTf.Find("FrameBorder");
+            if (oldRedBorder != null) oldRedBorder.gameObject.SetActive(false);
+
+            UnityEngine.UI.Image frameImg = levelFrameTf.GetComponent<UnityEngine.UI.Image>();
+            if (frameImg == null) frameImg = levelFrameTf.gameObject.AddComponent<UnityEngine.UI.Image>();
+            MetaUIHelper.ApplySlicedSprite(frameImg, "slot_selected", MetaUIHelper.CardBgDark);
+
+            Transform lblTf = levelFrameTf.Find("LevelTxt");
+            if (lblTf != null)
+            {
+                TextMeshProUGUI lblTxt = lblTf.GetComponent<TextMeshProUGUI>();
+                RectTransform lblRt = lblTf.GetComponent<RectTransform>();
+                if (lblRt != null)
+                {
+                    lblRt.anchorMin = new Vector2(0.08f, 0.56f);
+                    lblRt.anchorMax = new Vector2(0.92f, 0.90f);
+                    lblRt.offsetMin = Vector2.zero;
+                    lblRt.offsetMax = Vector2.zero;
+                }
+                if (lblTxt != null)
+                {
+                    lblTxt.text = "LV";
+                    lblTxt.alignment = TextAlignmentOptions.Center;
+                    lblTxt.color = MetaUIHelper.TextGold;
+                    lblTxt.enableAutoSizing = true;
+                    lblTxt.fontSizeMin = 12f;
+                    lblTxt.fontSizeMax = 16f;
+                }
+            }
+
+            if (topBarLevelText != null)
+            {
+                RectTransform numRt = topBarLevelText.rectTransform;
+                numRt.anchorMin = new Vector2(0.08f, 0.08f);
+                numRt.anchorMax = new Vector2(0.92f, 0.60f);
+                numRt.offsetMin = Vector2.zero;
+                numRt.offsetMax = Vector2.zero;
+                topBarLevelText.alignment = TextAlignmentOptions.Center;
+                topBarLevelText.color = Color.white;
+                topBarLevelText.enableAutoSizing = true;
+                topBarLevelText.fontSizeMin = 20f;
+                topBarLevelText.fontSizeMax = 30f;
+            }
+        }
+
+        if (levelBarTf != null)
+        {
+            RectTransform barRt = levelBarTf.GetComponent<RectTransform>();
+            if (barRt != null)
+            {
+                barRt.anchorMin = new Vector2(0f, 0.5f);
+                barRt.anchorMax = new Vector2(0f, 0.5f);
+                barRt.pivot = new Vector2(0f, 0.5f);
+                barRt.sizeDelta = new Vector2(280f, 38f);
+                barRt.anchoredPosition = new Vector2(86f, 0f);
+            }
+
+            Transform oldBorder = levelBarTf.Find("LevelBarBorder");
+            if (oldBorder != null) oldBorder.gameObject.SetActive(false);
+
+            UnityEngine.UI.Image barBg = levelBarTf.GetComponent<UnityEngine.UI.Image>();
+            if (barBg == null) barBg = levelBarTf.gameObject.AddComponent<UnityEngine.UI.Image>();
+            MetaUIHelper.ApplySlicedSprite(barBg, "prog_bg", MetaUIHelper.IconSlotBg);
+
+            if (topBarExpFill != null)
+            {
+                RectTransform fillRt = topBarExpFill.rectTransform;
+                fillRt.anchorMin = Vector2.zero;
+                fillRt.anchorMax = Vector2.one;
+                fillRt.offsetMin = new Vector2(7f, 6f);
+                fillRt.offsetMax = new Vector2(-7f, -6f);
+
+                Sprite greenSp = MetaUIHelper.GetSkinSprite("prog_fill_green");
+                if (greenSp != null)
+                {
+                    topBarExpFill.sprite = greenSp;
+                    topBarExpFill.color = Color.white;
+                }
+                topBarExpFill.type = UnityEngine.UI.Image.Type.Filled;
+                topBarExpFill.fillMethod = UnityEngine.UI.Image.FillMethod.Horizontal;
+                topBarExpFill.fillOrigin = (int)UnityEngine.UI.Image.OriginHorizontal.Left;
+            }
+
+            if (topBarExpText != null)
+            {
+                RectTransform txtRt = topBarExpText.rectTransform;
+                txtRt.anchorMin = Vector2.zero;
+                txtRt.anchorMax = Vector2.one;
+                txtRt.offsetMin = new Vector2(8f, 2f);
+                txtRt.offsetMax = new Vector2(-8f, -2f);
+                topBarExpText.alignment = TextAlignmentOptions.Center;
+                topBarExpText.color = Color.white;
+                topBarExpText.fontStyle = FontStyles.Bold;
+                topBarExpText.enableAutoSizing = true;
+                topBarExpText.fontSizeMin = 14f;
+                topBarExpText.fontSizeMax = 19f;
+                topBarExpText.transform.SetAsLastSibling();
+            }
+        }
+    }
+
+    private static void PolishCurrencyPill(TextMeshProUGUI valueText, float rightOffsetX, float width, string iconSpriteName, Color textColor)
+    {
+        if (valueText == null || valueText.transform.parent == null) return;
+
+        Transform pillTf = valueText.transform.parent;
+        RectTransform pillRt = pillTf.GetComponent<RectTransform>();
+        if (pillRt != null)
+        {
+            pillRt.anchorMin = new Vector2(1f, 0.5f);
+            pillRt.anchorMax = new Vector2(1f, 0.5f);
+            pillRt.pivot = new Vector2(1f, 0.5f);
+            pillRt.sizeDelta = new Vector2(width, 64f);
+            pillRt.anchoredPosition = new Vector2(rightOffsetX, 0f);
+        }
+
+        Transform addBtn = pillTf.Find("AddIcon");
+        if (addBtn != null) addBtn.gameObject.SetActive(false);
+
+        Transform bgTf = pillTf.Find("BG");
+        if (bgTf != null)
+        {
+            RectTransform bgRt = bgTf.GetComponent<RectTransform>();
+            if (bgRt != null)
+            {
+                bgRt.anchorMin = Vector2.zero;
+                bgRt.anchorMax = Vector2.one;
+                bgRt.offsetMin = Vector2.zero;
+                bgRt.offsetMax = Vector2.zero;
+            }
+            UnityEngine.UI.Image bgImg = bgTf.GetComponent<UnityEngine.UI.Image>();
+            MetaUIHelper.ApplySlicedSprite(bgImg, "btn_navy", MetaUIHelper.CardBgDark);
+        }
+
+        Transform iconTf = pillTf.Find("Icon");
+        if (iconTf != null)
+        {
+            RectTransform icRt = iconTf.GetComponent<RectTransform>();
+            if (icRt != null)
+            {
+                icRt.anchorMin = new Vector2(0f, 0.5f);
+                icRt.anchorMax = new Vector2(0f, 0.5f);
+                icRt.pivot = new Vector2(0f, 0.5f);
+                icRt.sizeDelta = new Vector2(40f, 40f);
+                icRt.anchoredPosition = new Vector2(14f, 0f);
+            }
+            UnityEngine.UI.Image icImg = iconTf.GetComponent<UnityEngine.UI.Image>();
+            if (icImg != null)
+            {
+                Sprite sp = MetaUIHelper.GetSkinSprite(iconSpriteName);
+                if (sp != null) icImg.sprite = sp;
+                icImg.preserveAspect = true;
+                icImg.color = Color.white;
+            }
+        }
+
+        RectTransform valRt = valueText.rectTransform;
+        valRt.anchorMin = Vector2.zero;
+        valRt.anchorMax = Vector2.one;
+        valRt.offsetMin = new Vector2(60f, 4f);
+        valRt.offsetMax = new Vector2(-16f, -4f);
+        valueText.alignment = TextAlignmentOptions.Right;
+        valueText.color = textColor;
+        valueText.fontStyle = FontStyles.Bold;
+        valueText.enableAutoSizing = true;
+        valueText.fontSizeMin = 18f;
+        valueText.fontSizeMax = 28f;
     }
 
     private void OnAdventureClicked()

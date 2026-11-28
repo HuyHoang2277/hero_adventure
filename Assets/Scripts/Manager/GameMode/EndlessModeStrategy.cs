@@ -12,14 +12,20 @@ public class EndlessModeStrategy : IGameModeStrategy
 
     public int CurrentRound => currentRound;
 
-    private const float DefaultHpIncrementPerRound = 0.14f;
-    private const float DefaultDamageIncrementPerRound = 0.08f;
-    private const float DefaultShieldIncrementPerRound = 0.10f;
+    private const float DefaultHpIncrementPerRound = 0.18f;
+    private const float DefaultDamageIncrementPerRound = 0.13f;
+    private const float DefaultShieldIncrementPerRound = 0.12f;
+    private const int DefaultSunderStartRound = 11;
+    private const float DefaultSunderPerRound = 0.025f;
+    private const float DefaultSunderMaxRatio = 0.40f;
     private const int BossRoundInterval = 5;
 
     private float hpIncrementPerRound = DefaultHpIncrementPerRound;
     private float damageIncrementPerRound = DefaultDamageIncrementPerRound;
     private float shieldIncrementPerRound = DefaultShieldIncrementPerRound;
+    private int sunderStartRound = DefaultSunderStartRound;
+    private float sunderPerRound = DefaultSunderPerRound;
+    private float sunderMaxRatio = DefaultSunderMaxRatio;
 
     public void Initialize(BattleManager battleManager)
     {
@@ -33,6 +39,16 @@ public class EndlessModeStrategy : IGameModeStrategy
         hpIncrementPerRound = balanceSO != null ? balanceSO.endlessHpIncrementPerRound : DefaultHpIncrementPerRound;
         damageIncrementPerRound = balanceSO != null ? balanceSO.endlessDamageIncrementPerRound : DefaultDamageIncrementPerRound;
         shieldIncrementPerRound = balanceSO != null ? balanceSO.endlessShieldIncrementPerRound : DefaultShieldIncrementPerRound;
+        sunderStartRound = balanceSO != null ? balanceSO.endlessSunderStartRound : DefaultSunderStartRound;
+        sunderPerRound = balanceSO != null ? balanceSO.endlessSunderPerRound : DefaultSunderPerRound;
+        sunderMaxRatio = balanceSO != null ? balanceSO.endlessSunderMaxRatio : DefaultSunderMaxRatio;
+    }
+
+    public float GetEnemyShieldPierceRatio()
+    {
+        if (currentRound < sunderStartRound) return 0f;
+        int roundsOver = currentRound - sunderStartRound + 1;
+        return Mathf.Clamp(roundsOver * sunderPerRound, 0f, sunderMaxRatio);
     }
 
     public List<CharacterInfoSO> GetEnemiesToSpawn(List<CharacterInfoSO> availableEnemies)

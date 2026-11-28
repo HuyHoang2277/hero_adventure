@@ -1,0 +1,49 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6b32048b5d0484f4baf3f74f3344c88c, type: 3}
+  m_Name: BalanceConfig
+  m_EditorClassIdentifier: 
+  multiplierPerGem: 0.25
+  extraBlastGemFactor: 0.35
+  comboBonusPerMatch: 0.1
+  maxComboMultiplier: 1.45
+  cascadeFalloffStep2: 0.65
+  cascadeFalloffStep3: 0.45
+  cascadeFalloffStep4Plus: 0.3
+  shieldTurnDecayRate: 0.3
+  waveBuffDecayRate: 0.5
+  gemMaxHpScaleWeight: 0.5
+  critOverflowToDamageBonus: 0.35
+  dodgeOverflowToShieldPercent: 0.05
+  overkillCleaveRatio: 0.5
+  supportStrikeDamageMultiplier: 0.5
+  enemyBasicAttackFallbackMultiplier: 0.65
+  baseSupportCooldown: 2
+  shieldBreakBonusDamageRatio: 0.25
+  shieldBreakWeakenRatio: 0.25
+  critGemBonusCritDamage: 8
+  playerSkillDamageMultiplier: 2.2
+  playerSkillShieldPercent: 0.15
+  whirlwindDamageMultiplier: 1.25
+  whirlwindShieldPercent: 0.08
+  enemySkillDamageMultiplier: 1.55
+  bossSkillDamageMultiplier: 1.75
+  bossSkillShieldPercent: 0.15
+  bossMinionManaShareRatio: 0.4
+  bossLockTileCount: 2
+  bossLockDurationTurns: 2
+  endlessHpIncrementPerRound: 0.18
+  endlessDamageIncrementPerRound: 0.13
+  endlessShieldIncrementPerRound: 0.12
+  endlessSunderStartRound: 11
+  endlessSunderPerRound: 0.025
+  endlessSunderMaxRatio: 0.4

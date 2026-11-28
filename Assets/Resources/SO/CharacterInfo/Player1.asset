@@ -18,5 +18,9 @@ MonoBehaviour:
   baseDamage: 15
   baseCritRate: 5
   baseCritDamage: 50
-  characterAnim: {fileID: 9100000, guid: e5138ca1bde127d41ae05180fd1a0e52, type: 2}
-  defaultCharacterSprite: {fileID: 558388502, guid: 7aa4332887ae8214489911a507b3c3e2, type: 3}
+  characterAnim: {fileID: 9100000, guid: 48e82a589ce2d3d469827598ab6cc977, type: 2}
+  defaultCharacterSprite: {fileID: -1064851996, guid: dcd3e5f7ea5238d409475d61f50b1581, type: 3}
+  portraitSprite: {fileID: 21300000, guid: 74bfc0a16d170d543ba6ace670d264ab, type: 3}
+  needsRuntimeShadow: 1
+  shadowLocalOffset: {x: 0.04, y: -0.38}
+  shadowLocalScale: {x: 0.74, y: 0.22}

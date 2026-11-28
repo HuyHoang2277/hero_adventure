@@ -5,7 +5,8 @@ using TMPro;
 using DG.Tweening;
 
 /// <summary>
-/// Quản lý Tab Reward — bố cục gọn trong khung viền MainContent (lề 84px), mỗi dòng có IconSlot chờ thay asset.
+/// Quản lý Tab Reward — sử dụng bộ sprite viền vàng ElementRewardUI (khung thẻ dài, huy hiệu tròn,
+/// thanh tiến độ xanh lá và nút CLAIM 9-slice đồng bộ với toàn bộ Menu).
 /// </summary>
 public class RewardTabController : MonoBehaviour
 {
@@ -69,15 +70,21 @@ public class RewardTabController : MonoBehaviour
         RectTransform bodyRt = body.AddComponent<RectTransform>();
         bodyRt.anchorMin = Vector2.zero;
         bodyRt.anchorMax = Vector2.one;
-        bodyRt.offsetMin = new Vector2(84f, 64f);
-        bodyRt.offsetMax = new Vector2(-84f, -152f);
+        bodyRt.offsetMin = new Vector2(56f, 52f);
+        bodyRt.offsetMax = new Vector2(-56f, -142f);
 
-        // 1. Thanh tổng hợp thành tích ở trên cùng
-        RectTransform headerCard = MetaUIHelper.CreateFramedCard(body.transform, "MilestoneHeader", MetaUIHelper.CardBgDark, MetaUIHelper.CardBorderGold, 3f);
+        // 1. Thanh tổng hợp thành tích ở trên cùng (panel_summary_dark)
+        RectTransform headerCard = MetaUIHelper.CreateFramedCard(
+            body.transform,
+            "MilestoneHeader",
+            MetaUIHelper.CardBgDark,
+            MetaUIHelper.CardBorderGold,
+            12f,
+            "panel_summary_dark");
         headerCard.anchorMin = new Vector2(0f, 1f);
         headerCard.anchorMax = new Vector2(1f, 1f);
         headerCard.pivot = new Vector2(0.5f, 1f);
-        headerCard.sizeDelta = new Vector2(0f, 76f);
+        headerCard.sizeDelta = new Vector2(0f, 92f);
         headerCard.anchoredPosition = Vector2.zero;
 
         headerSummaryText = MetaUIHelper.CreateText(headerCard.Find("Fill"), "SummaryTxt", "", 27f, Color.white, TextAlignmentOptions.Center, FontStyles.Bold);
@@ -92,7 +99,7 @@ public class RewardTabController : MonoBehaviour
         scrollRt.anchorMin = Vector2.zero;
         scrollRt.anchorMax = Vector2.one;
         scrollRt.offsetMin = Vector2.zero;
-        scrollRt.offsetMax = new Vector2(0f, -92f);
+        scrollRt.offsetMax = new Vector2(0f, -106f);
 
         ScrollRect scrollRect = scrollObj.AddComponent<ScrollRect>();
         scrollRect.horizontal = false;
@@ -123,10 +130,10 @@ public class RewardTabController : MonoBehaviour
         contentRt.sizeDelta = Vector2.zero;
 
         VerticalLayoutGroup vlg = content.AddComponent<VerticalLayoutGroup>();
-        vlg.spacing = 16f;
-        vlg.padding = new RectOffset(0, 0, 6, 16);
+        vlg.spacing = 20f;
+        vlg.padding = new RectOffset(0, 0, 8, 20);
         vlg.childControlWidth = true;
-        vlg.childControlHeight = false;
+        vlg.childControlHeight = true;
         vlg.childForceExpandWidth = true;
         vlg.childForceExpandHeight = false;
 
@@ -145,32 +152,55 @@ public class RewardTabController : MonoBehaviour
 
     private MilestoneRowView BuildMilestoneRow(Transform parent, RewardMilestoneDefinition m)
     {
-        RectTransform rowRt = MetaUIHelper.CreateFramedCard(parent, $"Milestone_{m.Index}", MetaUIHelper.CardBgPanel, MetaUIHelper.CardBorderGold, 2.5f);
+        RectTransform rowRt = MetaUIHelper.CreateFramedCard(
+            parent,
+            $"Milestone_{m.Index}",
+            MetaUIHelper.CardBgPanel,
+            MetaUIHelper.CardBorderGold,
+            18f,
+            "panel_reward_card");
         LayoutElement le = rowRt.gameObject.AddComponent<LayoutElement>();
-        le.preferredHeight = 148f;
+        le.minHeight = 166f;
+        le.preferredHeight = 166f;
 
         Transform fill = rowRt.Find("Fill");
-        Color tagColor = m.IsEndlessMilestone ? new Color(0.58f, 0.30f, 0.78f, 1f) : new Color(0.84f, 0.56f, 0.14f, 1f);
+        Color tagColor = m.IsEndlessMilestone ? new Color(0.58f, 0.34f, 0.86f, 1f) : new Color(0.92f, 0.64f, 0.16f, 1f);
 
-        // Cột trái: Ô IconSlot 84x84 chờ thay asset
-        UnityEngine.UI.Image iconSlot = MetaUIHelper.CreatePanel(fill, "IconSlot", MetaUIHelper.IconSlotBg, false);
-        iconSlot.rectTransform.anchorMin = new Vector2(0f, 0.5f);
-        iconSlot.rectTransform.anchorMax = new Vector2(0f, 0.5f);
-        iconSlot.rectTransform.pivot = new Vector2(0f, 0.5f);
-        iconSlot.rectTransform.sizeDelta = new Vector2(84f, 84f);
-        iconSlot.rectTransform.anchoredPosition = new Vector2(18f, 0f);
+        // Cột trái: Huy hiệu tròn pixel-art (98x98)
+        GameObject iconObj = new GameObject("MilestoneMedallion");
+        iconObj.transform.SetParent(fill, false);
+        RectTransform iconRt = iconObj.AddComponent<RectTransform>();
+        iconRt.anchorMin = new Vector2(0f, 0.5f);
+        iconRt.anchorMax = new Vector2(0f, 0.5f);
+        iconRt.pivot = new Vector2(0f, 0.5f);
+        iconRt.sizeDelta = new Vector2(98f, 98f);
+        iconRt.anchoredPosition = new Vector2(14f, 0f);
 
-        string badgeTag = m.IsEndlessMilestone ? $"R{m.TargetValue}" : $"{m.TargetValue}*";
-        MetaUIHelper.CreateText(iconSlot.transform, "IconPlaceholder", badgeTag, 26f, tagColor, TextAlignmentOptions.Center, FontStyles.Bold);
+        UnityEngine.UI.Image medalImg = iconObj.AddComponent<UnityEngine.UI.Image>();
+        Sprite medalSp = MetaUIHelper.GetRewardIconSprite(m.IsEndlessMilestone);
+        if (medalSp != null)
+        {
+            medalImg.sprite = medalSp;
+            medalImg.preserveAspect = true;
+            medalImg.color = Color.white;
+        }
+        else
+        {
+            medalImg.sprite = MetaUIHelper.GetWhiteSprite();
+            medalImg.color = MetaUIHelper.IconSlotBg;
+            string badgeTag = m.IsEndlessMilestone ? $"R{m.TargetValue}" : $"{m.TargetValue}*";
+            MetaUIHelper.CreateText(iconObj.transform, "IconPlaceholder", badgeTag, 26f, tagColor, TextAlignmentOptions.Center, FontStyles.Bold);
+        }
+        medalImg.raycastTarget = false;
 
-        // Cột giữa: Tiêu đề + Phần thưởng + Thanh tiến độ
+        // Cột giữa: Tiêu đề + Phần thưởng + Thanh tiến độ xanh
         GameObject infoCol = new GameObject("InfoColumn");
         infoCol.transform.SetParent(fill, false);
         RectTransform infoRt = infoCol.AddComponent<RectTransform>();
         infoRt.anchorMin = Vector2.zero;
         infoRt.anchorMax = Vector2.one;
-        infoRt.offsetMin = new Vector2(118f, 14f);
-        infoRt.offsetMax = new Vector2(-196f, -14f);
+        infoRt.offsetMin = new Vector2(130f, 12f);
+        infoRt.offsetMax = new Vector2(-214f, -12f);
 
         TextMeshProUGUI titleTxt = MetaUIHelper.CreateText(infoCol.transform, "Title", m.ConditionText, 25f, Color.white, TextAlignmentOptions.Left, FontStyles.Bold);
         titleTxt.rectTransform.anchorMin = new Vector2(0f, 0.66f);
@@ -179,10 +209,10 @@ public class RewardTabController : MonoBehaviour
         titleTxt.fontSizeMin = 17f;
         titleTxt.fontSizeMax = 25f;
 
-        string rewardLine = $"+{m.GoldReward}G  +{m.DiamondReward}D";
+        string rewardLine = $"+{m.GoldReward}G   +{m.DiamondReward}D";
         if (m.BonusEquipmentId >= 0 && m.BonusEquipmentId < MetaProgressionSystem.Equipments.Length)
         {
-            rewardLine += $"  +{MetaProgressionSystem.Equipments[m.BonusEquipmentId].Name}";
+            rewardLine += $"   +{MetaProgressionSystem.Equipments[m.BonusEquipmentId].Name}";
         }
         TextMeshProUGUI rewardTxt = MetaUIHelper.CreateText(infoCol.transform, "RewardLine", rewardLine, 21f, MetaUIHelper.TextGold, TextAlignmentOptions.Left, FontStyles.Bold);
         rewardTxt.rectTransform.anchorMin = new Vector2(0f, 0.34f);
@@ -192,31 +222,46 @@ public class RewardTabController : MonoBehaviour
         rewardTxt.fontSizeMax = 21f;
 
         UnityEngine.UI.Image progBg = MetaUIHelper.CreatePanel(infoCol.transform, "ProgBg", MetaUIHelper.IconSlotBg, false);
+        MetaUIHelper.ApplySlicedSprite(progBg, "prog_bg", MetaUIHelper.IconSlotBg);
         progBg.rectTransform.anchorMin = new Vector2(0f, 0f);
-        progBg.rectTransform.anchorMax = new Vector2(1f, 0.28f);
+        progBg.rectTransform.anchorMax = new Vector2(1f, 0.30f);
         progBg.rectTransform.offsetMin = Vector2.zero;
         progBg.rectTransform.offsetMax = Vector2.zero;
 
         UnityEngine.UI.Image progFill = MetaUIHelper.CreatePanel(progBg.transform, "ProgFill", tagColor, false);
+        Sprite greenFillSp = MetaUIHelper.GetSkinSprite("prog_fill_green");
+        if (greenFillSp != null)
+        {
+            progFill.sprite = greenFillSp;
+            progFill.color = Color.white;
+        }
         progFill.type = UnityEngine.UI.Image.Type.Filled;
         progFill.fillMethod = UnityEngine.UI.Image.FillMethod.Horizontal;
         progFill.fillOrigin = (int)UnityEngine.UI.Image.OriginHorizontal.Left;
         progFill.fillAmount = 0f;
         progFill.rectTransform.anchorMin = Vector2.zero;
         progFill.rectTransform.anchorMax = Vector2.one;
-        progFill.rectTransform.offsetMin = new Vector2(2f, 2f);
-        progFill.rectTransform.offsetMax = new Vector2(-2f, -2f);
+        progFill.rectTransform.offsetMin = new Vector2(6f, 5f);
+        progFill.rectTransform.offsetMax = new Vector2(-6f, -5f);
 
         TextMeshProUGUI progTxt = MetaUIHelper.CreateText(progBg.transform, "ProgTxt", "0/3", 17f, Color.white, TextAlignmentOptions.Center, FontStyles.Bold);
 
-        // Cột phải: Nút CLAIM
-        UnityEngine.UI.Button claimBtn = MetaUIHelper.CreateButton(fill, "ClaimBtn", "0/3", 23f, MetaUIHelper.BtnDisabled, out TextMeshProUGUI claimLabel, out UnityEngine.UI.Image claimBg);
+        // Cột phải: Nút CLAIM khung 9-slice nổi khối
+        UnityEngine.UI.Button claimBtn = MetaUIHelper.CreateButton(
+            fill,
+            "ClaimBtn",
+            "0/3",
+            23f,
+            MetaUIHelper.BtnDisabled,
+            out TextMeshProUGUI claimLabel,
+            out UnityEngine.UI.Image claimBg,
+            "btn_disabled");
         RectTransform btnRt = claimBtn.GetComponent<RectTransform>();
         btnRt.anchorMin = new Vector2(1f, 0.5f);
         btnRt.anchorMax = new Vector2(1f, 0.5f);
         btnRt.pivot = new Vector2(1f, 0.5f);
-        btnRt.sizeDelta = new Vector2(162f, 76f);
-        btnRt.anchoredPosition = new Vector2(-18f, 0f);
+        btnRt.sizeDelta = new Vector2(180f, 84f);
+        btnRt.anchoredPosition = new Vector2(-14f, 0f);
 
         int capturedIdx = m.Index;
         claimBtn.onClick.AddListener(() => OnClaimClicked(capturedIdx));
@@ -267,7 +312,7 @@ public class RewardTabController : MonoBehaviour
 
         if (headerSummaryText != null)
         {
-            headerSummaryText.text = $"<color=#FAD15C>STARS: {totalStars} / 15</color>     |     <color=#D8B4FE>ENDLESS BEST: R{bestEndless}</color>";
+            headerSummaryText.text = $"<color=#FAD15C>CAMPAIGN STARS: {totalStars} / 15</color>     |     <color=#D8B4FE>ENDLESS BEST: R{bestEndless}</color>";
         }
 
         for (int i = 0; i < rows.Count; i++)
@@ -283,20 +328,20 @@ public class RewardTabController : MonoBehaviour
 
             if (claimed)
             {
-                view.ClaimButtonLabel.text = "DONE";
-                view.ClaimButtonBg.color = MetaUIHelper.BtnConfirmGreen;
+                view.ClaimButtonLabel.text = "CLAIMED";
+                MetaUIHelper.SetButtonSkin(view.ClaimButtonBg, "btn_green", MetaUIHelper.BtnConfirmGreen);
                 view.ClaimButton.interactable = false;
             }
             else if (ready)
             {
                 view.ClaimButtonLabel.text = "CLAIM";
-                view.ClaimButtonBg.color = MetaUIHelper.BtnGoldAction;
+                MetaUIHelper.SetButtonSkin(view.ClaimButtonBg, "btn_gold", MetaUIHelper.BtnGoldAction);
                 view.ClaimButton.interactable = true;
             }
             else
             {
                 view.ClaimButtonLabel.text = $"{current}/{m.TargetValue}";
-                view.ClaimButtonBg.color = MetaUIHelper.BtnDisabled;
+                MetaUIHelper.SetButtonSkin(view.ClaimButtonBg, "btn_disabled", MetaUIHelper.BtnDisabled);
                 view.ClaimButton.interactable = false;
             }
         }

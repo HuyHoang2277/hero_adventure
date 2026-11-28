@@ -11,15 +11,23 @@ public class Enemy : BaseCharacter
     private int maxSupportCooldown = 2;
     private int currentSupportCooldown = 2;
     private bool isActingNext = false;
+    private bool isBoss = false;
     private bool isTargetSelectionHighlighted = false;
     private Vector3 indicatorBaseScale = Vector3.one;
     private bool hasRecordedIndicatorScale = false;
 
     public int SupportCooldown => currentSupportCooldown;
     public bool IsActingNext => isActingNext;
+    public bool IsBoss => isBoss;
+
+    public void SetBossFlag(bool boss)
+    {
+        isBoss = boss;
+    }
 
     public override void InitStat(CharacterInfoSO statData = null)
     {
+        isBoss = false;
         EnsureWorldHUD();
         base.InitStat(statData);
     }
@@ -85,6 +93,7 @@ public class Enemy : BaseCharacter
         if (worldHUD != null)
         {
             worldHUD.RefreshStats(currentHealth, currentMaxHealth, currentShield);
+            worldHUD.RefreshMana(currentMana, maxMana);
         }
         if (BattleManager.Instance != null && BattleManager.Instance.GameplayUIManager != null)
         {

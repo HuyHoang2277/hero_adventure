@@ -211,11 +211,29 @@ public class DefeatUI : MonoBehaviour
         if (swordBrokenImg != null) swordBrokenImg.gameObject.SetActive(false);
 
         List<int> amounts = rewardOverrides ?? BuildRewardAmounts();
-        
+        BattleEquipmentDropResult endlessDrop = default;
+
         if (DataManager.Instance != null && amounts.Count >= 3)
         {
             DataManager.Instance.GameData.AddResources(amounts[0], amounts[1], amounts[2]);
+
+            // Chỉ Endless Mode (đã vượt >= 2 vòng) mới có cơ hội rơi trang bị khi kết thúc lượt chơi
+            bool isEndless = GameModeManager.Instance != null &&
+                             GameModeManager.Instance.CurrentMode == GameModeType.Endless;
+            if (isEndless)
+            {
+                int clearedRounds = Mathf.Max(0, GetEndlessCurrentRound() - 1);
+                endlessDrop = MetaProgressionSystem.TryRollEndlessEquipmentDrop(
+                    DataManager.Instance.GameData,
+                    clearedRounds,
+                    persist: false);
+            }
+
             DataManager.Instance.GameData.Save();
+            if (endlessDrop.Dropped)
+            {
+                ObserverManager<EventID>.PostEvent(EventID.OnMetaProgressionChanged);
+            }
         }
 
         if (rewardPrefab != null && rewardContainer != null && amounts != null)
@@ -231,6 +249,23 @@ public class DefeatUI : MonoBehaviour
                 Sprite icon = (i < sprites.Length) ? sprites[i] : null;
                 newReward.Init(icon, amount);
                 newReward.PlayShowAnimation(_skipRequested ? 0.05f : 0.35f);
+
+                yield return WaitRealtimeOrSkip(rewardStagger);
+            }
+
+            if (endlessDrop.Dropped && endlessDrop.ItemId >= 0 && endlessDrop.ItemId < MetaProgressionSystem.Equipments.Length)
+            {
+                EquipmentDefinition eq = MetaProgressionSystem.Equipments[endlessDrop.ItemId];
+                RewardItem dropItem = Instantiate(rewardPrefab, rewardContainer);
+                Sprite eqIcon = MetaUIHelper.GetEquipmentIconSprite(endlessDrop.ItemId);
+                string dropLabel = endlessDrop.AutoSalvagedBagFull
+                    ? $"+{endlessDrop.SalvageGold}G (FULL)"
+                    : eq.Name;
+                Color dropColor = endlessDrop.AutoSalvagedBagFull
+                    ? MetaUIHelper.TextGold
+                    : MetaProgressionSystem.GetRarityColor(eq.Rarity);
+                dropItem.InitCustomLabel(eqIcon, dropLabel, dropColor);
+                dropItem.PlayShowAnimation(_skipRequested ? 0.05f : 0.35f);
 
                 yield return WaitRealtimeOrSkip(rewardStagger);
             }

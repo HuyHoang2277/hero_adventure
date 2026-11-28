@@ -21,7 +21,7 @@ MonoBehaviour:
   - Win Level
   - HP > 35%
   - HP > 65%
-  levelDifficultyMultiplier: 1.35
+  levelDifficultyMultiplier: 1.50
   waveScalingIncrement: 0.08
   PossibleEnemies:
   - {fileID: 11400000, guid: 6df6eb6f0b2846f4da89a8e0b9492a43, type: 2}

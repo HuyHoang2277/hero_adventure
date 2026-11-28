@@ -12,10 +12,31 @@ public class RewardItem : MonoBehaviour
     public void Init(Sprite icon, int amount)
     {
         if (iconImg != null && icon != null)
+        {
             iconImg.sprite = icon;
+            iconImg.preserveAspect = true;
+        }
 
         if (amountText != null)
+        {
             amountText.text = amount.ToString();
+            amountText.color = Color.white;
+        }
+    }
+
+    public void InitCustomLabel(Sprite icon, string label, Color labelColor)
+    {
+        if (iconImg != null && icon != null)
+        {
+            iconImg.sprite = icon;
+            iconImg.preserveAspect = true;
+        }
+
+        if (amountText != null)
+        {
+            amountText.text = label;
+            amountText.color = labelColor;
+        }
     }
     public void PlayShowAnimation(float duration = 0.35f)
     {
