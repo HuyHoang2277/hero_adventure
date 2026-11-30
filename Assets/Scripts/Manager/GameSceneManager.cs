@@ -121,6 +121,14 @@ public class GameSceneManager : Singleton<GameSceneManager>
     /// </summary>
     private void PolishTopBarLayout()
     {
+        // 0. Đồng bộ chiều cao gọn gàng (132px) cho thanh nền TopUI để khớp với bộ khung Pixel-Art mới
+        Transform topUiRoot = topBarGoldText != null ? topBarGoldText.transform.parent?.parent?.parent : null;
+        if (topUiRoot != null)
+        {
+            RectTransform topRt = topUiRoot.GetComponent<RectTransform>();
+            if (topRt != null) topRt.sizeDelta = new Vector2(0f, 132f);
+        }
+
         // 1. Gọn hóa cụm Tiền (Gold) và Kim Cương (Diamond) bên phải
         PolishCurrencyPill(topBarGoldText, -252f, 192f, "shop_gold", Color.white);
         PolishCurrencyPill(topBarDiamondText, -50f, 186f, "shop_diamond", new Color(0.76f, 0.94f, 1f, 1f));
