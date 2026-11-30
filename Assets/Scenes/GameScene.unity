@@ -184,7 +184,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 533546164, guid: 0daad151f5de0944e940ae987973807a, type: 3}
+  m_Sprite: {fileID: 105609586, guid: 0daad151f5de0944e940ae987973807a, type: 3}
   m_Type: 1
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -2552,7 +2552,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 0, y: 0}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 415, y: 135}
+  m_SizeDelta: {x: 464, y: 144}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &259258575
 MonoBehaviour:
@@ -3705,7 +3705,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 1}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 160, y: 160}
+  m_SizeDelta: {x: -16, y: -16}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &363919811
 MonoBehaviour:
@@ -3727,9 +3727,9 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 558388502, guid: 7aa4332887ae8214489911a507b3c3e2, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 74bfc0a16d170d543ba6ace670d264ab, type: 3}
   m_Type: 0
-  m_PreserveAspect: 0
+  m_PreserveAspect: 1
   m_FillCenter: 1
   m_FillMethod: 4
   m_FillAmount: 1
@@ -3898,23 +3898,23 @@ MonoBehaviour:
   - tabType: 0
     tabButton: {fileID: 908921854}
     tabPanel: {fileID: 578342352}
-    highlightColor: {r: 0.30588236, g: 0.32156864, b: 0.8666667, a: 1}
+    highlightColor: {r: 1, g: 1, b: 1, a: 1}
   - tabType: 1
     tabButton: {fileID: 862561949}
     tabPanel: {fileID: 1149520892}
-    highlightColor: {r: 0.23137255, g: 0.7764706, b: 0.85490197, a: 1}
+    highlightColor: {r: 1, g: 1, b: 1, a: 1}
   - tabType: 2
     tabButton: {fileID: 103951730}
     tabPanel: {fileID: 1718699075}
-    highlightColor: {r: 0.85660374, g: 0.25698105, b: 0.25698105, a: 1}
+    highlightColor: {r: 1, g: 1, b: 1, a: 1}
   - tabType: 3
     tabButton: {fileID: 1337953892}
     tabPanel: {fileID: 599218066}
-    highlightColor: {r: 0.5019608, g: 0.1254902, b: 0.7137255, a: 1}
+    highlightColor: {r: 1, g: 1, b: 1, a: 1}
   - tabType: 4
     tabButton: {fileID: 378694242}
     tabPanel: {fileID: 312342462}
-    highlightColor: {r: 0.19607843, g: 0.25490198, b: 0.38039216, a: 1}
+    highlightColor: {r: 1, g: 1, b: 1, a: 1}
   highlightRect: {fileID: 173339490}
   highlightMoveDuration: 0.2
   highlightEase: 6
@@ -3971,7 +3971,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 1, y: 1}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 180}
+  m_SizeDelta: {x: 0, y: 132}
   m_Pivot: {x: 0.5, y: 1}
 --- !u!1 &411166912
 GameObject:
@@ -4534,8 +4534,8 @@ Transform:
   m_GameObject: {fileID: 457949737}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0, y: -159.99922, z: -14399.93}
-  m_LocalScale: {x: 319.99844, y: 319.99844, z: 319.99844}
+  m_LocalPosition: {x: 6, y: -161, z: -14399.93}
+  m_LocalScale: {x: 420, y: 420, z: 420}
   m_ConstrainProportionsScale: 1
   m_Children: []
   m_Father: {fileID: 1718699076}
@@ -4581,7 +4581,7 @@ SpriteRenderer:
   m_SortingLayerID: 1427444091
   m_SortingLayer: 5
   m_SortingOrder: 5
-  m_Sprite: {fileID: 558388502, guid: 7aa4332887ae8214489911a507b3c3e2, type: 3}
+  m_Sprite: {fileID: -1064851996, guid: dcd3e5f7ea5238d409475d61f50b1581, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
@@ -7169,7 +7169,7 @@ SpriteRenderer:
   m_SortingLayerID: 869599237
   m_SortingLayer: 3
   m_SortingOrder: 0
-  m_Sprite: {fileID: 558388502, guid: 7aa4332887ae8214489911a507b3c3e2, type: 3}
+  m_Sprite: {fileID: -1064851996, guid: dcd3e5f7ea5238d409475d61f50b1581, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
@@ -7190,7 +7190,7 @@ Animator:
   m_GameObject: {fileID: 722919998}
   m_Enabled: 1
   m_Avatar: {fileID: 0}
-  m_Controller: {fileID: 9100000, guid: e5138ca1bde127d41ae05180fd1a0e52, type: 2}
+  m_Controller: {fileID: 9100000, guid: 48e82a589ce2d3d469827598ab6cc977, type: 2}
   m_CullingMode: 0
   m_UpdateMode: 0
   m_ApplyRootMotion: 0
@@ -10732,8 +10732,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0.5}
   m_AnchorMax: {x: 1, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: -500}
-  m_SizeDelta: {x: -200, y: 200}
+  m_AnchoredPosition: {x: 0, y: -545}
+  m_SizeDelta: {x: -140, y: 200}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1097224939
 MonoBehaviour:
@@ -12005,7 +12005,7 @@ SpriteRenderer:
   m_SortingLayerID: 1427444091
   m_SortingLayer: 5
   m_SortingOrder: 5
-  m_Sprite: {fileID: 558388502, guid: 7aa4332887ae8214489911a507b3c3e2, type: 3}
+  m_Sprite: {fileID: -1064851996, guid: dcd3e5f7ea5238d409475d61f50b1581, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
@@ -19316,7 +19316,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 0, y: 0}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 415, y: 135}
+  m_SizeDelta: {x: 404, y: 130}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1975500849
 MonoBehaviour:
