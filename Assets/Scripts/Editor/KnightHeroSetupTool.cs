@@ -39,7 +39,7 @@ public static class KnightHeroSetupTool
 
     private const string PlayerAssetPath = "Assets/Resources/SO/CharacterInfo/Player1.asset";
     private const string BalanceConfigAssetPath = "Assets/Resources/SO/BalanceConfig.asset";
-    private const string AutoRunSessionKey = "HeroAdventure_KnightSetup_V8_NewPlayer1";
+    private const string AutoRunSessionKey = "HeroAdventure_KnightSetup_V9_HeroShowcase";
 
     private const int FrameWidth = 112;
     private const int FrameHeight = 96;
@@ -191,6 +191,22 @@ public static class KnightHeroSetupTool
                 return true;
         }
 
+        string heroIdlePath = $"{MetaSkinFolder}/hero_idle_6.png";
+        if (File.Exists(Path.GetFullPath(heroIdlePath)))
+        {
+            TextureImporter hImp = AssetImporter.GetAtPath(heroIdlePath) as TextureImporter;
+            if (hImp == null || hImp.textureType != TextureImporterType.Sprite || hImp.filterMode != FilterMode.Point)
+                return true;
+        }
+
+        string pedestalPath = $"{MetaSkinFolder}/hero_pedestal.png";
+        if (File.Exists(Path.GetFullPath(pedestalPath)))
+        {
+            TextureImporter pImp = AssetImporter.GetAtPath(pedestalPath) as TextureImporter;
+            if (pImp == null || pImp.textureType != TextureImporterType.Sprite)
+                return true;
+        }
+
         return false;
     }
 
@@ -319,8 +335,8 @@ public static class KnightHeroSetupTool
             importer.alphaIsTransparency = true;
             importer.textureCompression = TextureImporterCompression.Uncompressed;
 
-            // Icon pixel nhỏ dùng Point cho nét; khung 9-slice độ phân giải cao dùng Bilinear mượt cạnh
-            bool isSmallPixelIcon = fileName.StartsWith("eq_") || fileName.StartsWith("shop_") || fileName == "icon_check_green.png";
+            // Icon pixel nhỏ & frame nhân vật showcase dùng Point cho nét; khung 9-slice & pedestal độ phân giải cao dùng Bilinear mượt cạnh
+            bool isSmallPixelIcon = fileName.StartsWith("eq_") || fileName.StartsWith("shop_") || fileName.StartsWith("hero_idle_") || fileName == "icon_check_green.png";
             importer.filterMode = isSmallPixelIcon ? FilterMode.Point : FilterMode.Bilinear;
             importer.spriteBorder = ResolveMetaSkinBorder(fileName);
 

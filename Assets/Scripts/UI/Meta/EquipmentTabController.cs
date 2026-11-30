@@ -29,12 +29,31 @@ public class EquipmentTabController : MonoBehaviour
     private TextMeshProUGUI statsRow1Text;
     private TextMeshProUGUI statsRow2Text;
 
+    // Center Hero Showcase (UI Canvas animated Idle — không bao giờ đè Popup/Toast)
+    private UnityEngine.UI.Image heroShowcaseImage;
+    private Sprite[] heroIdleFrames;
+    private int heroAnimFrameIdx = 0;
+    private float heroAnimTimer = 0f;
+    private TextMeshProUGUI heroHintText;
+
+    // On-demand Item Detail Popup
+    private GameObject detailPopupOverlay;
     private RectTransform detailCardRect;
     private UnityEngine.UI.Image detailIconFrame;
     private UnityEngine.UI.Image detailIconImage;
     private TextMeshProUGUI detailNameText;
     private TextMeshProUGUI detailRarityText;
     private TextMeshProUGUI detailStatsText;
+    private TextMeshProUGUI detailSetBonusText;
+
+    // On-demand Full Hero Stats Popup
+    private GameObject heroStatsPopupOverlay;
+    private RectTransform heroStatsCardRect;
+    private TextMeshProUGUI heroStatsHeaderText;
+    private TextMeshProUGUI heroStatsLeftColText;
+    private TextMeshProUGUI heroStatsRightColText;
+    private TextMeshProUGUI heroStatsSetDetailsText;
+    private bool isHeroStatsPopupOpen = false;
 
     private UnityEngine.UI.Button equipToggleBtn;
     private UnityEngine.UI.Image equipToggleBg;
@@ -53,6 +72,7 @@ public class EquipmentTabController : MonoBehaviour
     private TextMeshProUGUI sellGearLabel;
 
     private int selectedInstanceUid = -1;
+    private bool isDetailPopupOpen = false;
     private bool isBuilt = false;
     private Coroutine toastRoutine;
 
@@ -80,6 +100,22 @@ public class EquipmentTabController : MonoBehaviour
     {
         ObserverManager<EventID>.RemoveAddListener(EventID.OnResourcesChanged, HandleExternalUpdate);
         ObserverManager<EventID>.RemoveAddListener(EventID.OnMetaProgressionChanged, HandleExternalUpdate);
+        CloseDetailPopup(playSound: false);
+        CloseHeroStatsPopup(playSound: false);
+    }
+
+    private void Update()
+    {
+        if (heroShowcaseImage == null || heroIdleFrames == null || heroIdleFrames.Length <= 1) return;
+
+        heroAnimTimer += Time.unscaledDeltaTime;
+        if (heroAnimTimer >= 0.10f)
+        {
+            heroAnimTimer -= 0.10f;
+            heroAnimFrameIdx = (heroAnimFrameIdx + 1) % heroIdleFrames.Length;
+            Sprite next = heroIdleFrames[heroAnimFrameIdx];
+            if (next != null) heroShowcaseImage.sprite = next;
+        }
     }
 
     private void HandleExternalUpdate(object param)
@@ -128,7 +164,7 @@ public class EquipmentTabController : MonoBehaviour
                 }
             }
 
-            BuildCenterGearDetailCard(equippedRoot);
+            BuildCenterHeroShowcase(equippedRoot);
         }
 
         Transform statContainer = mainContent.Find("CharacterStat");
@@ -152,6 +188,9 @@ public class EquipmentTabController : MonoBehaviour
                 }
             }
         }
+
+        BuildGearDetailPopup();
+        BuildHeroStatsPopup();
     }
 
     private void BuildBagCapacityBadge(Transform itemStorage)
@@ -235,33 +274,174 @@ public class EquipmentTabController : MonoBehaviour
         };
     }
 
-    private void BuildCenterGearDetailCard(Transform equippedRoot)
+    private void BuildCenterHeroShowcase(Transform equippedRoot)
     {
-        Transform existing = equippedRoot.Find("CenterGearDetail");
+        Transform oldDetail = equippedRoot.Find("CenterGearDetail");
+        if (oldDetail != null) Destroy(oldDetail.gameObject);
+
+        Transform existing = equippedRoot.Find("CenterHeroShowcase");
         if (existing != null) Destroy(existing.gameObject);
 
+        GameObject showcaseObj = new GameObject("CenterHeroShowcase");
+        showcaseObj.transform.SetParent(equippedRoot, false);
+        RectTransform showcaseRt = showcaseObj.AddComponent<RectTransform>();
+        showcaseRt.anchorMin = new Vector2(0f, 0f);
+        showcaseRt.anchorMax = new Vector2(1f, 1f);
+        showcaseRt.offsetMin = new Vector2(204f, 0f);
+        showcaseRt.offsetMax = new Vector2(-204f, 0f);
+
+        // 1. Bóng tiếp đất mềm đặt đúng dưới chân nhân vật trên mặt bệ đá tròn của nền
+        Sprite shadowSprite = Resources.Load<Sprite>("UI/MetaSkin/hero_pedestal");
+        if (shadowSprite != null)
+        {
+            GameObject pedObj = new GameObject("HeroGroundShadow");
+            pedObj.transform.SetParent(showcaseRt, false);
+            RectTransform pedRt = pedObj.AddComponent<RectTransform>();
+            pedRt.anchorMin = new Vector2(0.5f, 0.34f);
+            pedRt.anchorMax = new Vector2(0.5f, 0.34f);
+            pedRt.pivot = new Vector2(0.5f, 0.5f);
+            pedRt.sizeDelta = new Vector2(215f, 44f);
+            pedRt.anchoredPosition = new Vector2(-10f, 0f);
+
+            UnityEngine.UI.Image pedImg = pedObj.AddComponent<UnityEngine.UI.Image>();
+            pedImg.sprite = shadowSprite;
+            pedImg.preserveAspect = true;
+            pedImg.raycastTarget = false;
+            pedImg.color = Color.white;
+        }
+
+        // 2. Nhân vật NewPlayer1 căn chính tâm trên mặt bệ đá tròn (bù độ lệch áo choàng trái)
+        List<Sprite> loadedFrames = new List<Sprite>(7);
+        for (int i = 0; i < 7; i++)
+        {
+            Sprite frame = Resources.Load<Sprite>($"UI/MetaSkin/hero_idle_{i}");
+            if (frame != null) loadedFrames.Add(frame);
+        }
+
+        if (loadedFrames.Count == 0)
+        {
+            CharacterInfoSO baseSo = MetaUIHelper.GetPlayerBaseStatSO();
+            Sprite fallback = baseSo != null ? (baseSo.portraitSprite ?? baseSo.defaultCharacterSprite) : null;
+            if (fallback != null) loadedFrames.Add(fallback);
+        }
+
+        heroIdleFrames = loadedFrames.ToArray();
+        heroAnimFrameIdx = 0;
+        heroAnimTimer = 0f;
+
+        GameObject heroObj = new GameObject("HeroShowcaseImg");
+        heroObj.transform.SetParent(showcaseRt, false);
+        RectTransform heroRt = heroObj.AddComponent<RectTransform>();
+        heroRt.anchorMin = new Vector2(0.08f, 0.32f);
+        heroRt.anchorMax = new Vector2(0.92f, 0.96f);
+        heroRt.offsetMin = Vector2.zero;
+        heroRt.offsetMax = Vector2.zero;
+        heroRt.anchoredPosition = new Vector2(-24f, 0f);
+
+        heroShowcaseImage = heroObj.AddComponent<UnityEngine.UI.Image>();
+        heroShowcaseImage.preserveAspect = true;
+        heroShowcaseImage.raycastTarget = false;
+        if (heroIdleFrames.Length > 0)
+        {
+            heroShowcaseImage.sprite = heroIdleFrames[0];
+            heroShowcaseImage.color = Color.white;
+        }
+        else
+        {
+            heroShowcaseImage.color = new Color(1f, 1f, 1f, 0f);
+        }
+
+        // 3. Dòng nhắc tối giản không khung nặng nề phía dưới bệ đá
+        heroHintText = MetaUIHelper.CreateText(
+            showcaseRt,
+            "HintTxt",
+            "Tap any gear to inspect",
+            17f,
+            new Color(0.86f, 0.90f, 0.95f, 0.72f),
+            TextAlignmentOptions.Center,
+            FontStyles.Normal);
+        heroHintText.rectTransform.anchorMin = new Vector2(0.04f, 0.02f);
+        heroHintText.rectTransform.anchorMax = new Vector2(0.96f, 0.11f);
+        heroHintText.rectTransform.offsetMin = Vector2.zero;
+        heroHintText.rectTransform.offsetMax = Vector2.zero;
+        heroHintText.enableAutoSizing = true;
+        heroHintText.fontSizeMin = 12f;
+        heroHintText.fontSizeMax = 17f;
+        heroHintText.enableWordWrapping = false;
+    }
+
+    private void BuildGearDetailPopup()
+    {
+        Transform existing = transform.Find("GearDetailPopupOverlay");
+        if (existing != null) Destroy(existing.gameObject);
+
+        detailPopupOverlay = new GameObject("GearDetailPopupOverlay");
+        detailPopupOverlay.transform.SetParent(transform, false);
+        RectTransform overlayRt = detailPopupOverlay.AddComponent<RectTransform>();
+        overlayRt.anchorMin = Vector2.zero;
+        overlayRt.anchorMax = Vector2.one;
+        overlayRt.offsetMin = Vector2.zero;
+        overlayRt.offsetMax = Vector2.zero;
+
+        UnityEngine.UI.Image scrim = detailPopupOverlay.AddComponent<UnityEngine.UI.Image>();
+        scrim.sprite = MetaUIHelper.GetWhiteSprite();
+        scrim.color = new Color(0.02f, 0.03f, 0.07f, 0.74f);
+        scrim.raycastTarget = true;
+
+        UnityEngine.UI.Button scrimBtn = detailPopupOverlay.AddComponent<UnityEngine.UI.Button>();
+        scrimBtn.transition = Selectable.Transition.None;
+        scrimBtn.onClick.AddListener(() => CloseDetailPopup(playSound: true));
+
         detailCardRect = MetaUIHelper.CreateFramedCard(
-            equippedRoot,
-            "CenterGearDetail",
+            detailPopupOverlay.transform,
+            "GearDetailCard",
             MetaUIHelper.CardBgDark,
             MetaUIHelper.CardBorderGold,
             14f,
             "panel_equip_detail");
-        detailCardRect.anchorMin = new Vector2(0f, 0.03f);
-        detailCardRect.anchorMax = new Vector2(1f, 0.97f);
-        detailCardRect.offsetMin = new Vector2(210f, 0f);
-        detailCardRect.offsetMax = new Vector2(-210f, 0f);
+        detailCardRect.anchorMin = new Vector2(0.5f, 0.5f);
+        detailCardRect.anchorMax = new Vector2(0.5f, 0.5f);
+        detailCardRect.pivot = new Vector2(0.5f, 0.5f);
+        detailCardRect.sizeDelta = new Vector2(760f, 590f);
+        detailCardRect.anchoredPosition = new Vector2(0f, 40f);
+
+        // Chặn click xuyên từ card ra nền mờ phía sau
+        UnityEngine.UI.Image cardImg = detailCardRect.GetComponent<UnityEngine.UI.Image>();
+        if (cardImg != null) cardImg.raycastTarget = true;
 
         Transform fill = detailCardRect.Find("Fill");
+        if (fill != null)
+        {
+            UnityEngine.UI.Image fillImg = fill.GetComponent<UnityEngine.UI.Image>();
+            if (fillImg != null) fillImg.raycastTarget = true;
+        }
 
-        // Preview Icon nhỏ gọn phía trên cùng (76x76)
+        // Nút đóng X ở góc trên phải Popup
+        UnityEngine.UI.Button closeBtn = MetaUIHelper.CreateButton(
+            fill != null ? fill : detailCardRect,
+            "ClosePopupBtn",
+            "X",
+            24f,
+            MetaUIHelper.BtnCrimsonAction,
+            out _,
+            out _,
+            "btn_crimson");
+        RectTransform closeRt = closeBtn.GetComponent<RectTransform>();
+        closeRt.anchorMin = new Vector2(1f, 1f);
+        closeRt.anchorMax = new Vector2(1f, 1f);
+        closeRt.pivot = new Vector2(1f, 1f);
+        closeRt.sizeDelta = new Vector2(58f, 58f);
+        closeRt.anchoredPosition = new Vector2(-14f, -14f);
+        closeBtn.onClick.AddListener(() => CloseDetailPopup(playSound: true));
+
+        // Preview Icon lớn & sắc nét phía trên cùng (112x112)
         GameObject iconFrameObj = new GameObject("SelectedIconFrame");
         iconFrameObj.transform.SetParent(fill, false);
         RectTransform iconFrameRt = iconFrameObj.AddComponent<RectTransform>();
         iconFrameRt.anchorMin = new Vector2(0.5f, 0.84f);
         iconFrameRt.anchorMax = new Vector2(0.5f, 0.84f);
         iconFrameRt.pivot = new Vector2(0.5f, 0.5f);
-        iconFrameRt.sizeDelta = new Vector2(76f, 76f);
+        iconFrameRt.sizeDelta = new Vector2(112f, 112f);
         iconFrameRt.anchoredPosition = Vector2.zero;
 
         detailIconFrame = iconFrameObj.AddComponent<UnityEngine.UI.Image>();
@@ -279,66 +459,323 @@ public class EquipmentTabController : MonoBehaviour
         detailIconImage.preserveAspect = true;
         detailIconImage.raycastTarget = false;
 
-        detailNameText = MetaUIHelper.CreateText(fill, "ItemName", "Iron Sword", 25f, MetaUIHelper.TextGold, TextAlignmentOptions.Center, FontStyles.Bold);
-        detailNameText.rectTransform.anchorMin = new Vector2(0f, 0.61f);
+        detailNameText = MetaUIHelper.CreateText(fill, "ItemName", "Iron Sword", 30f, MetaUIHelper.TextGold, TextAlignmentOptions.Center, FontStyles.Bold);
+        detailNameText.rectTransform.anchorMin = new Vector2(0f, 0.63f);
         detailNameText.rectTransform.anchorMax = new Vector2(1f, 0.72f);
-        detailNameText.rectTransform.offsetMin = new Vector2(10f, 0f);
-        detailNameText.rectTransform.offsetMax = new Vector2(-10f, 0f);
+        detailNameText.rectTransform.offsetMin = new Vector2(20f, 0f);
+        detailNameText.rectTransform.offsetMax = new Vector2(-20f, 0f);
         detailNameText.enableAutoSizing = true;
-        detailNameText.fontSizeMin = 15f;
-        detailNameText.fontSizeMax = 25f;
+        detailNameText.fontSizeMin = 18f;
+        detailNameText.fontSizeMax = 30f;
 
-        detailRarityText = MetaUIHelper.CreateText(fill, "ItemMeta", "Weapon • Common • Lv.1/5", 18f, MetaUIHelper.TextMuted, TextAlignmentOptions.Center, FontStyles.Normal);
-        detailRarityText.rectTransform.anchorMin = new Vector2(0f, 0.52f);
-        detailRarityText.rectTransform.anchorMax = new Vector2(1f, 0.61f);
-        detailRarityText.rectTransform.offsetMin = new Vector2(10f, 0f);
-        detailRarityText.rectTransform.offsetMax = new Vector2(-10f, 0f);
+        detailRarityText = MetaUIHelper.CreateText(fill, "ItemMeta", "Weapon • Common • Lv.1/5", 21f, MetaUIHelper.TextMuted, TextAlignmentOptions.Center, FontStyles.Normal);
+        detailRarityText.rectTransform.anchorMin = new Vector2(0f, 0.55f);
+        detailRarityText.rectTransform.anchorMax = new Vector2(1f, 0.63f);
+        detailRarityText.rectTransform.offsetMin = new Vector2(20f, 0f);
+        detailRarityText.rectTransform.offsetMax = new Vector2(-20f, 0f);
         detailRarityText.enableAutoSizing = true;
-        detailRarityText.fontSizeMin = 12f;
-        detailRarityText.fontSizeMax = 18f;
+        detailRarityText.fontSizeMin = 14f;
+        detailRarityText.fontSizeMax = 21f;
 
-        detailStatsText = MetaUIHelper.CreateText(fill, "ItemStats", "+3 DMG | +2% Crit", 20f, MetaUIHelper.TextCyan, TextAlignmentOptions.Center, FontStyles.Bold);
-        detailStatsText.rectTransform.anchorMin = new Vector2(0f, 0.37f);
-        detailStatsText.rectTransform.anchorMax = new Vector2(1f, 0.51f);
-        detailStatsText.rectTransform.offsetMin = new Vector2(10f, 0f);
-        detailStatsText.rectTransform.offsetMax = new Vector2(-10f, 0f);
+        detailStatsText = MetaUIHelper.CreateText(fill, "ItemStats", "+3 DMG | +2% Crit", 24f, MetaUIHelper.TextCyan, TextAlignmentOptions.Center, FontStyles.Bold);
+        detailStatsText.rectTransform.anchorMin = new Vector2(0f, 0.44f);
+        detailStatsText.rectTransform.anchorMax = new Vector2(1f, 0.55f);
+        detailStatsText.rectTransform.offsetMin = new Vector2(20f, 0f);
+        detailStatsText.rectTransform.offsetMax = new Vector2(-20f, 0f);
         detailStatsText.enableAutoSizing = true;
-        detailStatsText.fontSizeMin = 13f;
-        detailStatsText.fontSizeMax = 20f;
+        detailStatsText.fontSizeMin = 15f;
+        detailStatsText.fontSizeMax = 24f;
+
+        detailSetBonusText = MetaUIHelper.CreateText(fill, "ItemSetBonus", "", 18f, new Color(0.92f, 0.84f, 0.66f, 0.96f), TextAlignmentOptions.Center, FontStyles.Normal);
+        detailSetBonusText.rectTransform.anchorMin = new Vector2(0f, 0.36f);
+        detailSetBonusText.rectTransform.anchorMax = new Vector2(1f, 0.44f);
+        detailSetBonusText.rectTransform.offsetMin = new Vector2(20f, 0f);
+        detailSetBonusText.rectTransform.offsetMax = new Vector2(-20f, 0f);
+        detailSetBonusText.enableAutoSizing = true;
+        detailSetBonusText.fontSizeMin = 13f;
+        detailSetBonusText.fontSizeMax = 18f;
 
         // Hàng nút 1: EQUIP | UPGRADE
-        equipToggleBtn = MetaUIHelper.CreateButton(fill, "EquipBtn", "EQUIP", 19f, MetaUIHelper.BtnConfirmGreen, out equipToggleLabel, out equipToggleBg, "btn_green");
+        equipToggleBtn = MetaUIHelper.CreateButton(fill, "EquipBtn", "EQUIP", 22f, MetaUIHelper.BtnConfirmGreen, out equipToggleLabel, out equipToggleBg, "btn_green");
         RectTransform eqRt = equipToggleBtn.GetComponent<RectTransform>();
-        eqRt.anchorMin = new Vector2(0.03f, 0.20f);
-        eqRt.anchorMax = new Vector2(0.485f, 0.35f);
+        eqRt.anchorMin = new Vector2(0.04f, 0.19f);
+        eqRt.anchorMax = new Vector2(0.485f, 0.33f);
         eqRt.offsetMin = Vector2.zero;
         eqRt.offsetMax = Vector2.zero;
         equipToggleBtn.onClick.AddListener(OnEquipButtonClicked);
 
-        upgradeGearBtn = MetaUIHelper.CreateButton(fill, "UpgradeBtn", "UP 45G", 19f, MetaUIHelper.BtnGoldAction, out upgradeGearLabel, out upgradeGearBg, "btn_gold");
+        upgradeGearBtn = MetaUIHelper.CreateButton(fill, "UpgradeBtn", "UP 45G", 22f, MetaUIHelper.BtnGoldAction, out upgradeGearLabel, out upgradeGearBg, "btn_gold");
         RectTransform upRt = upgradeGearBtn.GetComponent<RectTransform>();
-        upRt.anchorMin = new Vector2(0.515f, 0.20f);
-        upRt.anchorMax = new Vector2(0.97f, 0.35f);
+        upRt.anchorMin = new Vector2(0.515f, 0.19f);
+        upRt.anchorMax = new Vector2(0.96f, 0.33f);
         upRt.offsetMin = Vector2.zero;
         upRt.offsetMax = Vector2.zero;
         upgradeGearBtn.onClick.AddListener(OnUpgradeButtonClicked);
 
         // Hàng nút 2: FUSE 3->1 (có tỉ lệ xịt) | SELL (+Gold)
-        fuseGearBtn = MetaUIHelper.CreateButton(fill, "FuseBtn", "FUSE 70%", 18f, MetaUIHelper.BtnBlueAction, out fuseGearLabel, out fuseGearBg, "btn_blue");
+        fuseGearBtn = MetaUIHelper.CreateButton(fill, "FuseBtn", "FUSE 70%", 21f, MetaUIHelper.BtnBlueAction, out fuseGearLabel, out fuseGearBg, "btn_blue");
         RectTransform fuseRt = fuseGearBtn.GetComponent<RectTransform>();
-        fuseRt.anchorMin = new Vector2(0.03f, 0.03f);
-        fuseRt.anchorMax = new Vector2(0.56f, 0.18f);
+        fuseRt.anchorMin = new Vector2(0.04f, 0.03f);
+        fuseRt.anchorMax = new Vector2(0.565f, 0.17f);
         fuseRt.offsetMin = Vector2.zero;
         fuseRt.offsetMax = Vector2.zero;
         fuseGearBtn.onClick.AddListener(OnFuseButtonClicked);
 
-        sellGearBtn = MetaUIHelper.CreateButton(fill, "SellBtn", "SELL +20G", 18f, MetaUIHelper.BtnCrimsonAction, out sellGearLabel, out sellGearBg, "btn_crimson");
+        sellGearBtn = MetaUIHelper.CreateButton(fill, "SellBtn", "SELL +20G", 21f, MetaUIHelper.BtnCrimsonAction, out sellGearLabel, out sellGearBg, "btn_crimson");
         RectTransform sellRt = sellGearBtn.GetComponent<RectTransform>();
-        sellRt.anchorMin = new Vector2(0.59f, 0.03f);
-        sellRt.anchorMax = new Vector2(0.97f, 0.18f);
+        sellRt.anchorMin = new Vector2(0.595f, 0.03f);
+        sellRt.anchorMax = new Vector2(0.96f, 0.17f);
         sellRt.offsetMin = Vector2.zero;
         sellRt.offsetMax = Vector2.zero;
         sellGearBtn.onClick.AddListener(OnSellButtonClicked);
+
+        detailPopupOverlay.SetActive(false);
+        isDetailPopupOpen = false;
+    }
+
+    private void OpenDetailPopup()
+    {
+        if (detailPopupOverlay == null) return;
+        CloseHeroStatsPopup(playSound: false);
+
+        isDetailPopupOpen = true;
+        detailPopupOverlay.SetActive(true);
+        detailPopupOverlay.transform.SetAsLastSibling();
+        Refresh();
+
+        if (detailCardRect != null)
+        {
+            detailCardRect.DOKill();
+            detailCardRect.localScale = Vector3.one * 0.88f;
+            detailCardRect.DOScale(Vector3.one, 0.18f).SetEase(Ease.OutBack).SetUpdate(true);
+        }
+    }
+
+    private void CloseDetailPopup(bool playSound)
+    {
+        if (playSound && isDetailPopupOpen)
+        {
+            AudioManager.Instance?.PlaySoundButtonClick();
+        }
+
+        bool wasOpen = isDetailPopupOpen;
+        isDetailPopupOpen = false;
+        if (detailCardRect != null) detailCardRect.DOKill();
+        if (detailPopupOverlay != null) detailPopupOverlay.SetActive(false);
+        if (wasOpen && isBuilt && gameObject.activeInHierarchy)
+        {
+            Refresh();
+        }
+    }
+
+    private void BuildHeroStatsPopup()
+    {
+        Transform existing = transform.Find("HeroStatsPopupOverlay");
+        if (existing != null) Destroy(existing.gameObject);
+
+        heroStatsPopupOverlay = new GameObject("HeroStatsPopupOverlay");
+        heroStatsPopupOverlay.transform.SetParent(transform, false);
+        RectTransform overlayRt = heroStatsPopupOverlay.AddComponent<RectTransform>();
+        overlayRt.anchorMin = Vector2.zero;
+        overlayRt.anchorMax = Vector2.one;
+        overlayRt.offsetMin = Vector2.zero;
+        overlayRt.offsetMax = Vector2.zero;
+
+        UnityEngine.UI.Image scrim = heroStatsPopupOverlay.AddComponent<UnityEngine.UI.Image>();
+        scrim.sprite = MetaUIHelper.GetWhiteSprite();
+        scrim.color = new Color(0.02f, 0.03f, 0.07f, 0.74f);
+        scrim.raycastTarget = true;
+
+        UnityEngine.UI.Button scrimBtn = heroStatsPopupOverlay.AddComponent<UnityEngine.UI.Button>();
+        scrimBtn.transition = Selectable.Transition.None;
+        scrimBtn.onClick.AddListener(() => CloseHeroStatsPopup(playSound: true));
+
+        heroStatsCardRect = MetaUIHelper.CreateFramedCard(
+            heroStatsPopupOverlay.transform,
+            "HeroStatsCard",
+            MetaUIHelper.CardBgDark,
+            MetaUIHelper.CardBorderGold,
+            14f,
+            "panel_equip_detail");
+        heroStatsCardRect.anchorMin = new Vector2(0.5f, 0.5f);
+        heroStatsCardRect.anchorMax = new Vector2(0.5f, 0.5f);
+        heroStatsCardRect.pivot = new Vector2(0.5f, 0.5f);
+        heroStatsCardRect.sizeDelta = new Vector2(780f, 640f);
+        heroStatsCardRect.anchoredPosition = new Vector2(0f, 35f);
+
+        UnityEngine.UI.Image cardImg = heroStatsCardRect.GetComponent<UnityEngine.UI.Image>();
+        if (cardImg != null) cardImg.raycastTarget = true;
+
+        Transform fill = heroStatsCardRect.Find("Fill");
+        if (fill != null)
+        {
+            UnityEngine.UI.Image fillImg = fill.GetComponent<UnityEngine.UI.Image>();
+            if (fillImg != null) fillImg.raycastTarget = true;
+        }
+
+        UnityEngine.UI.Button closeBtn = MetaUIHelper.CreateButton(
+            fill != null ? fill : heroStatsCardRect,
+            "CloseStatsBtn",
+            "X",
+            24f,
+            MetaUIHelper.BtnCrimsonAction,
+            out _,
+            out _,
+            "btn_crimson");
+        RectTransform closeRt = closeBtn.GetComponent<RectTransform>();
+        closeRt.anchorMin = new Vector2(1f, 1f);
+        closeRt.anchorMax = new Vector2(1f, 1f);
+        closeRt.pivot = new Vector2(1f, 1f);
+        closeRt.sizeDelta = new Vector2(56f, 56f);
+        closeRt.anchoredPosition = new Vector2(-14f, -14f);
+        closeBtn.onClick.AddListener(() => CloseHeroStatsPopup(playSound: true));
+
+        heroStatsHeaderText = MetaUIHelper.CreateText(fill, "HeaderTxt", "HERO STATS", 30f, Color.white, TextAlignmentOptions.Center, FontStyles.Bold);
+        heroStatsHeaderText.rectTransform.anchorMin = new Vector2(0.08f, 0.85f);
+        heroStatsHeaderText.rectTransform.anchorMax = new Vector2(0.92f, 0.96f);
+        heroStatsHeaderText.rectTransform.offsetMin = Vector2.zero;
+        heroStatsHeaderText.rectTransform.offsetMax = Vector2.zero;
+
+        // Divider 1
+        UnityEngine.UI.Image div1 = MetaUIHelper.CreatePanel(fill, "Div1", new Color(1f, 1f, 1f, 0.14f), false);
+        div1.rectTransform.anchorMin = new Vector2(0.06f, 0.835f);
+        div1.rectTransform.anchorMax = new Vector2(0.94f, 0.840f);
+        div1.rectTransform.offsetMin = Vector2.zero;
+        div1.rectTransform.offsetMax = Vector2.zero;
+
+        // 2 cột chỉ số đầy đủ (trắng sáng sạch sẽ)
+        heroStatsLeftColText = MetaUIHelper.CreateText(fill, "LeftStats", "", 22f, Color.white, TextAlignmentOptions.TopLeft, FontStyles.Normal);
+        heroStatsLeftColText.rectTransform.anchorMin = new Vector2(0.06f, 0.41f);
+        heroStatsLeftColText.rectTransform.anchorMax = new Vector2(0.49f, 0.81f);
+        heroStatsLeftColText.rectTransform.offsetMin = Vector2.zero;
+        heroStatsLeftColText.rectTransform.offsetMax = Vector2.zero;
+        heroStatsLeftColText.lineSpacing = 18f;
+        heroStatsLeftColText.enableAutoSizing = true;
+        heroStatsLeftColText.fontSizeMin = 15f;
+        heroStatsLeftColText.fontSizeMax = 22f;
+
+        heroStatsRightColText = MetaUIHelper.CreateText(fill, "RightStats", "", 22f, Color.white, TextAlignmentOptions.TopLeft, FontStyles.Normal);
+        heroStatsRightColText.rectTransform.anchorMin = new Vector2(0.52f, 0.41f);
+        heroStatsRightColText.rectTransform.anchorMax = new Vector2(0.94f, 0.81f);
+        heroStatsRightColText.rectTransform.offsetMin = Vector2.zero;
+        heroStatsRightColText.rectTransform.offsetMax = Vector2.zero;
+        heroStatsRightColText.lineSpacing = 18f;
+        heroStatsRightColText.enableAutoSizing = true;
+        heroStatsRightColText.fontSizeMin = 15f;
+        heroStatsRightColText.fontSizeMax = 22f;
+
+        // Divider 2
+        UnityEngine.UI.Image div2 = MetaUIHelper.CreatePanel(fill, "Div2", new Color(1f, 1f, 1f, 0.14f), false);
+        div2.rectTransform.anchorMin = new Vector2(0.06f, 0.385f);
+        div2.rectTransform.anchorMax = new Vector2(0.94f, 0.390f);
+        div2.rectTransform.offsetMin = Vector2.zero;
+        div2.rectTransform.offsetMax = Vector2.zero;
+
+        TextMeshProUGUI setHdr = MetaUIHelper.CreateText(fill, "SetBonusHeader", "ACTIVE SET BONUSES", 20f, new Color(0.78f, 0.84f, 0.92f, 1f), TextAlignmentOptions.Left, FontStyles.Bold);
+        setHdr.rectTransform.anchorMin = new Vector2(0.06f, 0.30f);
+        setHdr.rectTransform.anchorMax = new Vector2(0.94f, 0.37f);
+        setHdr.rectTransform.offsetMin = Vector2.zero;
+        setHdr.rectTransform.offsetMax = Vector2.zero;
+
+        heroStatsSetDetailsText = MetaUIHelper.CreateText(fill, "SetBonusDetails", "", 20f, Color.white, TextAlignmentOptions.TopLeft, FontStyles.Normal);
+        heroStatsSetDetailsText.rectTransform.anchorMin = new Vector2(0.06f, 0.05f);
+        heroStatsSetDetailsText.rectTransform.anchorMax = new Vector2(0.94f, 0.29f);
+        heroStatsSetDetailsText.rectTransform.offsetMin = Vector2.zero;
+        heroStatsSetDetailsText.rectTransform.offsetMax = Vector2.zero;
+        heroStatsSetDetailsText.lineSpacing = 12f;
+        heroStatsSetDetailsText.enableAutoSizing = true;
+        heroStatsSetDetailsText.fontSizeMin = 14f;
+        heroStatsSetDetailsText.fontSizeMax = 20f;
+
+        heroStatsPopupOverlay.SetActive(false);
+        isHeroStatsPopupOpen = false;
+    }
+
+    private void OpenHeroStatsPopup()
+    {
+        if (heroStatsPopupOverlay == null) return;
+        AudioManager.Instance?.PlaySoundButtonClick();
+        CloseDetailPopup(playSound: false);
+
+        isHeroStatsPopupOpen = true;
+        heroStatsPopupOverlay.SetActive(true);
+        heroStatsPopupOverlay.transform.SetAsLastSibling();
+        RefreshHeroStatsPopupContent();
+
+        if (heroStatsCardRect != null)
+        {
+            heroStatsCardRect.DOKill();
+            heroStatsCardRect.localScale = Vector3.one * 0.88f;
+            heroStatsCardRect.DOScale(Vector3.one, 0.18f).SetEase(Ease.OutBack).SetUpdate(true);
+        }
+    }
+
+    private void CloseHeroStatsPopup(bool playSound)
+    {
+        if (playSound && isHeroStatsPopupOpen)
+        {
+            AudioManager.Instance?.PlaySoundButtonClick();
+        }
+        isHeroStatsPopupOpen = false;
+        if (heroStatsCardRect != null) heroStatsCardRect.DOKill();
+        if (heroStatsPopupOverlay != null) heroStatsPopupOverlay.SetActive(false);
+    }
+
+    private void RefreshHeroStatsPopupContent()
+    {
+        SecureGameData data = DataManager.Instance?.GameData;
+        if (data == null) return;
+
+        PlayerTotalStatsPreview total = MetaProgressionSystem.CalculateTotalPlayerStats(MetaUIHelper.GetPlayerBaseStatSO(), data);
+        int gemPct = Mathf.RoundToInt(total.GemPowerBonusPercent * 100f);
+        int eqCount = 0;
+        for (int s = 0; s < SecureGameData.EQUIPMENT_SLOT_COUNT; s++)
+        {
+            if (data.GetEquippedInstanceUid(s) > 0) eqCount++;
+        }
+
+        if (heroStatsHeaderText != null)
+        {
+            heroStatsHeaderText.text = $"HERO ATTRIBUTES  •  LV.{total.PlayerLevel}";
+        }
+
+        if (heroStatsLeftColText != null)
+        {
+            heroStatsLeftColText.text =
+                $"<color=#A8B6C8>Max HP:</color>  <b>{total.MaxHealth:0.#}</b>\n" +
+                $"<color=#A8B6C8>Start Shield:</color>  <b>{total.Shield:0.#}</b>\n" +
+                $"<color=#A8B6C8>Base Damage:</color>  <b>{total.Damage:0.#}</b>\n" +
+                $"<color=#A8B6C8>Start Mana:</color>  <b>+{Mathf.RoundToInt(total.StartBattleMana)} MP</b>\n" +
+                $"<color=#A8B6C8>Match-4 Heal:</color>  <b>+{total.Match4BonusHeal:0.#} HP</b>";
+        }
+
+        if (heroStatsRightColText != null)
+        {
+            heroStatsRightColText.text =
+                $"<color=#A8B6C8>Crit Rate:</color>  <b>{total.CritRate:0.#}%</b>\n" +
+                $"<color=#A8B6C8>Crit Damage:</color>  <b>{total.CritDamage:0.#}%</b>\n" +
+                $"<color=#A8B6C8>Dodge Rate:</color>  <b>{total.Dodge:0.#}%</b>\n" +
+                $"<color=#A8B6C8>Gem Power:</color>  <b>+{gemPct}%</b>\n" +
+                $"<color=#A8B6C8>Equipped:</color>  <b>{eqCount}/6</b>";
+        }
+
+        if (heroStatsSetDetailsText != null)
+        {
+            int[] counts = MetaProgressionSystem.CountEquippedSetPieces(data);
+            List<string> lines = new List<string>();
+            if (counts[0] >= 2)
+                lines.Add($"• <b>Iron Knight ({counts[0]}/6)</b>: " + (counts[0] >= 6 ? "+15 HP, +2.5 DMG, +12 Start SHD" : (counts[0] >= 4 ? "+15 HP, +2.5 DMG" : "+15 HP")));
+            if (counts[1] >= 2)
+                lines.Add($"• <b>Frost Vanguard ({counts[1]}/6)</b>: " + (counts[1] >= 6 ? "+25 HP, +5 SHD, +4 DMG, +3% Crit, +10 MP, +5% Gem" : (counts[1] >= 4 ? "+25 HP, +5 SHD, +4 DMG, +3% Crit" : "+25 HP, +5 SHD")));
+            if (counts[2] >= 2)
+                lines.Add($"• <b>Royal Paladin ({counts[2]}/6)</b>: " + (counts[2] >= 6 ? "+40 HP, +8 SHD, +6 DMG, +5% Crit, +15 MP, +8% Gem" : (counts[2] >= 4 ? "+40 HP, +8 SHD, +6 DMG, +5% Crit" : "+40 HP, +8 SHD")));
+            if (counts[3] >= 2)
+                lines.Add($"• <b>Crimson Dragon ({counts[3]}/6)</b>: " + (counts[3] >= 6 ? "+60 HP, +6 DMG, +8% Crit, +12% Gem, +25 MP, +8 M4 Heal" : (counts[3] >= 4 ? "+60 HP, +6 DMG, +8% Crit, +12% Gem" : "+60 HP, +6 DMG")));
+
+            heroStatsSetDetailsText.text = lines.Count > 0
+                ? string.Join("\n", lines)
+                : "<color=#A8B6C8>No active set bonus. Equip 2, 4, or 6 pieces from the same set to unlock bonuses.</color>";
+        }
     }
 
     private void BuildCleanCharacterStatPanel(Transform statContainer)
@@ -354,22 +791,47 @@ public class EquipmentTabController : MonoBehaviour
         RectTransform rt = panel.AddComponent<RectTransform>();
         rt.anchorMin = Vector2.zero;
         rt.anchorMax = Vector2.one;
-        rt.offsetMin = new Vector2(36f, 20f);
-        rt.offsetMax = new Vector2(-36f, -20f);
+        rt.offsetMin = new Vector2(36f, 24f);
+        rt.offsetMax = new Vector2(-34f, -24f);
 
-        statsRow1Text = MetaUIHelper.CreateText(panel.transform, "StatsRow1", "", 27f, Color.white, TextAlignmentOptions.Center, FontStyles.Bold);
-        statsRow1Text.rectTransform.anchorMin = new Vector2(0f, 0.52f);
-        statsRow1Text.rectTransform.anchorMax = new Vector2(1f, 1f);
+        // Vùng chữ bên trái (78% bề rộng): tông trắng sạch gọn 2 dòng sát nhau cân giữa theo chiều dọc
+        statsRow1Text = MetaUIHelper.CreateText(panel.transform, "StatsRow1", "", 27f, Color.white, TextAlignmentOptions.MidlineLeft, FontStyles.Bold);
+        statsRow1Text.rectTransform.anchorMin = new Vector2(0f, 0.50f);
+        statsRow1Text.rectTransform.anchorMax = new Vector2(0.79f, 0.96f);
+        statsRow1Text.rectTransform.offsetMin = Vector2.zero;
+        statsRow1Text.rectTransform.offsetMax = Vector2.zero;
         statsRow1Text.enableAutoSizing = true;
         statsRow1Text.fontSizeMin = 17f;
         statsRow1Text.fontSizeMax = 27f;
+        statsRow1Text.enableWordWrapping = false;
 
-        statsRow2Text = MetaUIHelper.CreateText(panel.transform, "StatsRow2", "", 23f, MetaUIHelper.TextMuted, TextAlignmentOptions.Center, FontStyles.Bold);
-        statsRow2Text.rectTransform.anchorMin = new Vector2(0f, 0f);
-        statsRow2Text.rectTransform.anchorMax = new Vector2(1f, 0.48f);
+        statsRow2Text = MetaUIHelper.CreateText(panel.transform, "StatsRow2", "", 20f, new Color(0.86f, 0.90f, 0.95f, 0.94f), TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
+        statsRow2Text.rectTransform.anchorMin = new Vector2(0f, 0.04f);
+        statsRow2Text.rectTransform.anchorMax = new Vector2(0.79f, 0.48f);
+        statsRow2Text.rectTransform.offsetMin = Vector2.zero;
+        statsRow2Text.rectTransform.offsetMax = Vector2.zero;
         statsRow2Text.enableAutoSizing = true;
-        statsRow2Text.fontSizeMin = 15f;
-        statsRow2Text.fontSizeMax = 23f;
+        statsRow2Text.fontSizeMin = 14f;
+        statsRow2Text.fontSizeMax = 20f;
+        statsRow2Text.enableWordWrapping = false;
+
+        // Nút mở bảng chi tiết đầy đủ chỉ số + Set Bonus bên phải
+        UnityEngine.UI.Button statsBtn = MetaUIHelper.CreateButton(
+            panel.transform,
+            "OpenStatsPopupBtn",
+            "STATS",
+            21f,
+            new Color(0.16f, 0.22f, 0.34f, 0.96f),
+            out _,
+            out _,
+            "btn_navy");
+        RectTransform btnRt = statsBtn.GetComponent<RectTransform>();
+        btnRt.anchorMin = new Vector2(1f, 0.5f);
+        btnRt.anchorMax = new Vector2(1f, 0.5f);
+        btnRt.pivot = new Vector2(1f, 0.5f);
+        btnRt.sizeDelta = new Vector2(158f, 70f);
+        btnRt.anchoredPosition = Vector2.zero;
+        statsBtn.onClick.AddListener(OpenHeroStatsPopup);
     }
 
     private void OnEquippedSlotClicked(int slotIdx)
@@ -382,7 +844,13 @@ public class EquipmentTabController : MonoBehaviour
         {
             AudioManager.Instance?.PlaySoundButtonClick();
             selectedInstanceUid = uid;
-            Refresh();
+            OpenDetailPopup();
+        }
+        else
+        {
+            AudioManager.Instance?.PlaySoundButtonClick();
+            string slotName = ((EquipmentSlotType)slotIdx).ToString();
+            MetaUIHelper.ShowToast(this, transform, ref toastRoutine, $"Empty {slotName} slot — tap a {slotName} in your Bag to equip!", false);
         }
     }
 
@@ -392,7 +860,7 @@ public class EquipmentTabController : MonoBehaviour
 
         AudioManager.Instance?.PlaySoundButtonClick();
         selectedInstanceUid = sortedBagCache[storageIdx].uid;
-        Refresh();
+        OpenDetailPopup();
     }
 
     private void OnEquipButtonClicked()
@@ -468,6 +936,9 @@ public class EquipmentTabController : MonoBehaviour
         {
             AudioManager.Instance?.PlayWaveClear();
             selectedInstanceUid = -1;
+            isDetailPopupOpen = false;
+            if (detailCardRect != null) detailCardRect.DOKill();
+            if (detailPopupOverlay != null) detailPopupOverlay.SetActive(false);
         }
         else
         {
@@ -546,9 +1017,14 @@ public class EquipmentTabController : MonoBehaviour
             return a.uid.CompareTo(b.uid);
         });
 
-        if (selectedInstanceUid <= 0 || !data.TryGetEquipmentInstance(selectedInstanceUid, out _))
+        if (selectedInstanceUid > 0 && !data.TryGetEquipmentInstance(selectedInstanceUid, out _))
         {
-            selectedInstanceUid = sortedBagCache.Count > 0 ? sortedBagCache[0].uid : -1;
+            selectedInstanceUid = -1;
+            if (isDetailPopupOpen)
+            {
+                isDetailPopupOpen = false;
+                if (detailPopupOverlay != null) detailPopupOverlay.SetActive(false);
+            }
         }
 
         if (bagCountText != null)
@@ -561,6 +1037,7 @@ public class EquipmentTabController : MonoBehaviour
         }
 
         // 1. 6 ô trang bị đang mặc
+        int equippedCount = 0;
         for (int slot = 0; slot < equippedSlots.Length; slot++)
         {
             SlotVisual view = equippedSlots[slot];
@@ -569,8 +1046,9 @@ public class EquipmentTabController : MonoBehaviour
             int eqUid = data.GetEquippedInstanceUid(slot);
             if (eqUid > 0 && data.TryGetEquipmentInstance(eqUid, out EquipmentInstance inst))
             {
+                equippedCount++;
                 EquipmentDefinition eq = MetaProgressionSystem.Equipments[inst.itemId];
-                bool isSel = (eqUid == selectedInstanceUid);
+                bool isSel = isDetailPopupOpen && (eqUid == selectedInstanceUid);
 
                 ApplySlotFrame(view.Background, eq.Rarity, isSel, false);
                 if (view.IconImage != null)
@@ -618,6 +1096,11 @@ public class EquipmentTabController : MonoBehaviour
             }
         }
 
+        if (heroHintText != null)
+        {
+            heroHintText.text = "Tap any gear to inspect";
+        }
+
         // 2. 24 ô kho đồ rời (mỗi bản sao chiếm 1 ô độc lập)
         for (int i = 0; i < storageSlots.Count; i++)
         {
@@ -627,7 +1110,7 @@ public class EquipmentTabController : MonoBehaviour
                 EquipmentInstance inst = sortedBagCache[i];
                 EquipmentDefinition eq = MetaProgressionSystem.Equipments[inst.itemId];
                 bool isEquipped = data.IsInstanceEquipped(inst.uid);
-                bool isSelected = (inst.uid == selectedInstanceUid);
+                bool isSelected = isDetailPopupOpen && (inst.uid == selectedInstanceUid);
 
                 ApplySlotFrame(view.Background, eq.Rarity, isSelected, false);
                 if (view.IconImage != null)
@@ -657,28 +1140,39 @@ public class EquipmentTabController : MonoBehaviour
             }
         }
 
-        // 3. Bảng CharacterStat + Set Bonus
+        // 3. Bảng CharacterStat tối giản tông trắng sạch + cập nhật Popup chi tiết nếu đang mở
         PlayerTotalStatsPreview total = MetaProgressionSystem.CalculateTotalPlayerStats(MetaUIHelper.GetPlayerBaseStatSO(), data);
         if (statsRow1Text != null)
         {
-            string mpPart = total.StartBattleMana > 0f ? $"   MP <color=#60A5FA>+{Mathf.RoundToInt(total.StartBattleMana)}</color>" : "";
-            statsRow1Text.text = $"LV.{total.PlayerLevel}   HP <color=#4ADE80>{total.MaxHealth:0.#}</color>   SHD <color=#CBD5E1>{total.Shield:0.#}</color>   DMG <color=#FCA5A5>{total.Damage:0.#}</color>{mpPart}";
+            string mpPart = total.StartBattleMana > 0f ? $"   <color=#A8B6C8>MP</color> +{Mathf.RoundToInt(total.StartBattleMana)}" : "";
+            statsRow1Text.text = $"<color=#A8B6C8>HP</color> {total.MaxHealth:0.#}   <color=#A8B6C8>SHD</color> {total.Shield:0.#}   <color=#A8B6C8>DMG</color> {total.Damage:0.#}{mpPart}";
         }
         if (statsRow2Text != null)
         {
-            int gemPct = Mathf.RoundToInt(total.GemPowerBonusPercent * 100f);
-            string setSummary = MetaProgressionSystem.BuildActiveSetBonusSummary(data);
-            if (!setSummary.StartsWith("No Set"))
+            int[] setCounts = MetaProgressionSystem.CountEquippedSetPieces(data);
+            List<string> activeSets = new List<string>();
+            for (int s = 0; s < setCounts.Length; s++)
             {
-                statsRow2Text.text = setSummary;
+                if (setCounts[s] < 2) continue;
+                int tier = setCounts[s] >= 6 ? 6 : (setCounts[s] >= 4 ? 4 : 2);
+                string shortSet = s == 3 ? "Dragon" : (s == 2 ? "Paladin" : (s == 1 ? "Frost" : "Iron"));
+                activeSets.Add($"{shortSet} {tier}pc");
             }
-            else
-            {
-                statsRow2Text.text = $"Crit {total.CritRate:0.#}%   CDmg {total.CritDamage:0.#}%   Dodge {total.Dodge:0.#}%   Gem +{gemPct}%";
-            }
+
+            string baseSec = $"Crit {total.CritRate:0.#}%  ·  CDmg {total.CritDamage:0.#}%  ·  Dodge {total.Dodge:0.#}%";
+            statsRow2Text.text = activeSets.Count > 0
+                ? $"{baseSec}  ·  {string.Join(" + ", activeSets)}"
+                : baseSec;
         }
 
-        // 4. Thẻ chi tiết trang bị đang chọn
+        if (isHeroStatsPopupOpen)
+        {
+            RefreshHeroStatsPopupContent();
+        }
+
+        // 4. Popup chi tiết trang bị đang chọn (chỉ cập nhật khi mở Popup)
+        if (!isDetailPopupOpen) return;
+
         if (selectedInstanceUid > 0 && data.TryGetEquipmentInstance(selectedInstanceUid, out EquipmentInstance sel))
         {
             EquipmentDefinition eq = MetaProgressionSystem.Equipments[sel.itemId];
@@ -711,6 +1205,15 @@ public class EquipmentTabController : MonoBehaviour
             string sourceTag = eq.IsDiamondGachaExclusive ? "S-TIER GACHA" : MetaProgressionSystem.GetSetDisplayName(eq.SetType);
             detailRarityText.text = $"{eq.Slot} • {MetaProgressionSystem.GetRarityDisplayName(eq.Rarity)} • Lv.{sel.level}/{MetaProgressionSystem.MAX_EQUIPMENT_LEVEL} • {sourceTag}";
             detailStatsText.text = MetaProgressionSystem.BuildEquipmentStatSummary(eq, sel.level);
+
+            if (detailSetBonusText != null)
+            {
+                int[] setCounts = MetaProgressionSystem.CountEquippedSetPieces(data);
+                int setIdx = (int)eq.SetType;
+                int activeCnt = (setIdx >= 0 && setIdx < setCounts.Length) ? setCounts[setIdx] : 0;
+                string nextHint = activeCnt >= 6 ? "Full 6pc Active!" : (activeCnt >= 4 ? "4pc Active • Next: 6pc" : (activeCnt >= 2 ? "2pc Active • Next: 4pc" : "Equip 2/4/6 for Set Bonus"));
+                detailSetBonusText.text = $"{MetaProgressionSystem.GetSetDisplayName(eq.SetType)} ({activeCnt}/6) — {nextHint}";
+            }
 
             // EQUIP / UNEQUIP
             equipToggleBtn.gameObject.SetActive(true);
