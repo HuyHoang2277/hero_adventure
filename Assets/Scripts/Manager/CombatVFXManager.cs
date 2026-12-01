@@ -31,6 +31,16 @@ public class CombatVFXManager : MonoBehaviour
 
     private Coroutine hitStopCoroutine;
     private float hitStopEndRealtime = 0f;
+    private HeroBattleVFXData heroBattleVfxData;
+
+    private HeroBattleVFXData GetHeroBattleVfxData()
+    {
+        if (heroBattleVfxData == null)
+        {
+            heroBattleVfxData = Resources.Load<HeroBattleVFXData>("HeroBattleVFX");
+        }
+        return heroBattleVfxData;
+    }
 
     private void Awake()
     {
@@ -246,6 +256,108 @@ public class CombatVFXManager : MonoBehaviour
         {
             SettingsManager.Instance.Vibrate(milliseconds);
         }
+    }
+
+    public void PlayAoeSkillEffect(Vector3 worldPos)
+    {
+        HeroBattleVFXData data = GetHeroBattleVfxData();
+        if (data != null && data.fxAoeFrames != null && data.fxAoeFrames.Length > 0 && isActiveAndEnabled)
+        {
+            StartCoroutine(PlaySpriteSequenceRoutine(data.fxAoeFrames, worldPos, 12f, 1.05f, 30));
+        }
+    }
+
+    public void PlaySingleProjectileAndHit(Vector3 fromPos, Vector3 toPos, float travelTime = 0.18f)
+    {
+        HeroBattleVFXData data = GetHeroBattleVfxData();
+        if (data == null || !isActiveAndEnabled) return;
+
+        if (data.fxSingleProjectileFrames != null && data.fxSingleProjectileFrames.Length > 0)
+        {
+            StartCoroutine(PlayProjectileAndHitRoutine(
+                data.fxSingleProjectileFrames,
+                data.fxSingleHitFrames,
+                fromPos,
+                toPos,
+                travelTime));
+        }
+        else if (data.fxSingleHitFrames != null && data.fxSingleHitFrames.Length > 0)
+        {
+            StartCoroutine(PlaySpriteSequenceRoutine(data.fxSingleHitFrames, toPos, 14f, 0.95f, 32));
+        }
+    }
+
+    public void PlayHurtFx(Vector3 worldPos)
+    {
+        HeroBattleVFXData data = GetHeroBattleVfxData();
+        if (data != null && data.fxHurtFrames != null && data.fxHurtFrames.Length > 0 && isActiveAndEnabled)
+        {
+            StartCoroutine(PlaySpriteSequenceRoutine(data.fxHurtFrames, worldPos, 14f, 0.95f, 32));
+        }
+    }
+
+    private IEnumerator PlayProjectileAndHitRoutine(
+        Sprite[] projectileFrames,
+        Sprite[] hitFrames,
+        Vector3 fromPos,
+        Vector3 toPos,
+        float travelTime)
+    {
+        GameObject obj = new GameObject("HeroSingleProjectileVFX");
+        obj.transform.position = fromPos;
+        obj.transform.localScale = new Vector3(0.90f, 0.90f, 1f);
+        SpriteRenderer sr = obj.AddComponent<SpriteRenderer>();
+        sr.sortingLayerName = "Character";
+        sr.sortingOrder = 32;
+
+        Vector3 dir = toPos - fromPos;
+        if (dir.sqrMagnitude > 0.001f)
+        {
+            float angle = Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg;
+            obj.transform.rotation = Quaternion.Euler(0f, 0f, angle);
+        }
+
+        float duration = Mathf.Max(0.08f, travelTime);
+        float elapsed = 0f;
+        float fps = 14f;
+        while (elapsed < duration)
+        {
+            elapsed += Time.deltaTime;
+            float t = Mathf.Clamp01(elapsed / duration);
+            obj.transform.position = Vector3.Lerp(fromPos, toPos, t);
+            int idx = Mathf.FloorToInt(elapsed * fps) % projectileFrames.Length;
+            sr.sprite = projectileFrames[idx];
+            yield return null;
+        }
+
+        Destroy(obj);
+
+        if (hitFrames != null && hitFrames.Length > 0)
+        {
+            yield return StartCoroutine(PlaySpriteSequenceRoutine(hitFrames, toPos, 14f, 0.95f, 34));
+        }
+    }
+
+    private IEnumerator PlaySpriteSequenceRoutine(Sprite[] frames, Vector3 worldPos, float fps, float scale, int sortingOrder)
+    {
+        if (frames == null || frames.Length == 0) yield break;
+
+        GameObject obj = new GameObject("HeroSkillVFX");
+        obj.transform.position = worldPos;
+        obj.transform.localScale = new Vector3(scale, scale, 1f);
+
+        SpriteRenderer sr = obj.AddComponent<SpriteRenderer>();
+        sr.sortingLayerName = "Character";
+        sr.sortingOrder = sortingOrder;
+
+        float frameDuration = 1f / Mathf.Max(1f, fps);
+        for (int i = 0; i < frames.Length; i++)
+        {
+            sr.sprite = frames[i];
+            yield return new WaitForSeconds(frameDuration);
+        }
+
+        Destroy(obj);
     }
 
     private void OnDestroy()

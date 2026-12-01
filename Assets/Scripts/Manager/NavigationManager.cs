@@ -168,7 +168,7 @@ public class NavigationManager : MonoBehaviour
         switch (tab.tabType)
         {
             case MenuTab.Battle:
-                HideBattleTabPlayerModel(tab.tabPanel);
+                SetupBattleTabHeroDisplay(tab.tabPanel);
                 break;
             case MenuTab.Shop:
                 shopController = tab.tabPanel.GetComponent<ShopTabController>();
@@ -193,17 +193,26 @@ public class NavigationManager : MonoBehaviour
         }
     }
 
-    private static void HideBattleTabPlayerModel(GameObject battleTabPanel)
+    private static void SetupBattleTabHeroDisplay(GameObject battleTabPanel)
     {
         if (battleTabPanel == null) return;
+
+        Transform modelParent = battleTabPanel.transform;
+        Vector2 heroPos = new Vector2(6f, -155f);
+
         Transform[] children = battleTabPanel.GetComponentsInChildren<Transform>(true);
         for (int i = 0; i < children.Length; i++)
         {
             if (children[i] != null && children[i].name == "PlayerModel")
             {
+                if (children[i].parent != null) modelParent = children[i].parent;
+                Vector3 lp = children[i].localPosition;
+                heroPos = new Vector2(lp.x, lp.y - 165f);
                 children[i].gameObject.SetActive(false);
             }
         }
+
+        HeroPixelData.CreateUIHeroDisplay(modelParent, heroPos, 2.15f);
     }
 
     private void RefreshTabContent(MenuTab targetTab)

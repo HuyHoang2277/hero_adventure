@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3330b48192e67b9459073c4b7ab8f562, type: 3}
+  m_Name: HeroBattleVFX
+  m_EditorClassIdentifier: 
+  fxAoeFrames:
+  - {fileID: 21300000, guid: 444db5d1e47a3bd4da9006d38916320d, type: 3}
+  - {fileID: 21300000, guid: a785ee8248523b1489d9677e188b2b7c, type: 3}
+  - {fileID: 21300000, guid: 918ffa6dbe7a47b4f9fd58c231793496, type: 3}
+  - {fileID: 21300000, guid: 75faf7bf7be92bc4f9d54d214755cb0d, type: 3}
+  - {fileID: 21300000, guid: 7c686a3f1187e424ca8a1a8b7e1d7588, type: 3}
+  - {fileID: 21300000, guid: a33648258c1722a47ad8f62c2a27d803, type: 3}
+  fxSingleProjectileFrames:
+  - {fileID: 21300000, guid: cb00633d4b8c9e34c979e220282f1a81, type: 3}
+  - {fileID: 21300000, guid: f84ee9ff530c9be4bb0eb5b9d34686c2, type: 3}
+  - {fileID: 21300000, guid: bbbb3e8a19dab0044857e2c6ff045ae5, type: 3}
+  - {fileID: 21300000, guid: 7b0a00f08fb900a4fb335d6a0c23b644, type: 3}
+  fxSingleHitFrames:
+  - {fileID: 21300000, guid: 6301c0cd9637643469b79bee6dbd76e2, type: 3}
+  - {fileID: 21300000, guid: c01ae7f4d99257c4f8b7431ff77824c1, type: 3}
+  - {fileID: 21300000, guid: 767b2d36eeb5d4e4cbcd5899c709a7ed, type: 3}
+  - {fileID: 21300000, guid: 75a22b344504e744c93aaaa6f9d2d704, type: 3}
+  - {fileID: 21300000, guid: fb15a67eebd6d294e93d70f0bfa3cb87, type: 3}
+  fxHurtFrames:
+  - {fileID: 21300000, guid: 5c9d99a793181b448873547acb4aefe7, type: 3}
+  - {fileID: 21300000, guid: 393b3616156307e4cb507ab6abb3d974, type: 3}
+  - {fileID: 21300000, guid: 813cf550b9012254885cd627195b932a, type: 3}

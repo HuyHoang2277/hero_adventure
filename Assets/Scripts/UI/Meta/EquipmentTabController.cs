@@ -290,65 +290,74 @@ public class EquipmentTabController : MonoBehaviour
         showcaseRt.offsetMin = new Vector2(204f, 0f);
         showcaseRt.offsetMax = new Vector2(-204f, 0f);
 
-        // 1. Bóng tiếp đất mềm đặt đúng dưới chân nhân vật trên mặt bệ đá tròn của nền
-        Sprite shadowSprite = Resources.Load<Sprite>("UI/MetaSkin/hero_pedestal");
-        if (shadowSprite != null)
+        // 1. Dùng bộ HeroPixel (24 frame ring + hero) đứng đúng tâm vòng tròn đá trên bệ
+        GameObject pixelDisplay = HeroPixelData.CreateUIHeroDisplay(showcaseRt, new Vector2(0f, -42f), 1.65f);
+        if (pixelDisplay != null)
         {
-            GameObject pedObj = new GameObject("HeroGroundShadow");
-            pedObj.transform.SetParent(showcaseRt, false);
-            RectTransform pedRt = pedObj.AddComponent<RectTransform>();
-            pedRt.anchorMin = new Vector2(0.5f, 0.34f);
-            pedRt.anchorMax = new Vector2(0.5f, 0.34f);
-            pedRt.pivot = new Vector2(0.5f, 0.5f);
-            pedRt.sizeDelta = new Vector2(215f, 44f);
-            pedRt.anchoredPosition = new Vector2(-10f, 0f);
-
-            UnityEngine.UI.Image pedImg = pedObj.AddComponent<UnityEngine.UI.Image>();
-            pedImg.sprite = shadowSprite;
-            pedImg.preserveAspect = true;
-            pedImg.raycastTarget = false;
-            pedImg.color = Color.white;
-        }
-
-        // 2. Nhân vật NewPlayer1 căn chính tâm trên mặt bệ đá tròn (bù độ lệch áo choàng trái)
-        List<Sprite> loadedFrames = new List<Sprite>(7);
-        for (int i = 0; i < 7; i++)
-        {
-            Sprite frame = Resources.Load<Sprite>($"UI/MetaSkin/hero_idle_{i}");
-            if (frame != null) loadedFrames.Add(frame);
-        }
-
-        if (loadedFrames.Count == 0)
-        {
-            CharacterInfoSO baseSo = MetaUIHelper.GetPlayerBaseStatSO();
-            Sprite fallback = baseSo != null ? (baseSo.portraitSprite ?? baseSo.defaultCharacterSprite) : null;
-            if (fallback != null) loadedFrames.Add(fallback);
-        }
-
-        heroIdleFrames = loadedFrames.ToArray();
-        heroAnimFrameIdx = 0;
-        heroAnimTimer = 0f;
-
-        GameObject heroObj = new GameObject("HeroShowcaseImg");
-        heroObj.transform.SetParent(showcaseRt, false);
-        RectTransform heroRt = heroObj.AddComponent<RectTransform>();
-        heroRt.anchorMin = new Vector2(0.08f, 0.32f);
-        heroRt.anchorMax = new Vector2(0.92f, 0.96f);
-        heroRt.offsetMin = Vector2.zero;
-        heroRt.offsetMax = Vector2.zero;
-        heroRt.anchoredPosition = new Vector2(-24f, 0f);
-
-        heroShowcaseImage = heroObj.AddComponent<UnityEngine.UI.Image>();
-        heroShowcaseImage.preserveAspect = true;
-        heroShowcaseImage.raycastTarget = false;
-        if (heroIdleFrames.Length > 0)
-        {
-            heroShowcaseImage.sprite = heroIdleFrames[0];
-            heroShowcaseImage.color = Color.white;
+            heroIdleFrames = System.Array.Empty<Sprite>();
+            heroShowcaseImage = null;
         }
         else
         {
-            heroShowcaseImage.color = new Color(1f, 1f, 1f, 0f);
+            // Fallback về bệ đá + hero_idle cũ nếu chưa có HeroPixelData
+            Sprite shadowSprite = Resources.Load<Sprite>("UI/MetaSkin/hero_pedestal");
+            if (shadowSprite != null)
+            {
+                GameObject pedObj = new GameObject("HeroGroundShadow");
+                pedObj.transform.SetParent(showcaseRt, false);
+                RectTransform pedRt = pedObj.AddComponent<RectTransform>();
+                pedRt.anchorMin = new Vector2(0.5f, 0.34f);
+                pedRt.anchorMax = new Vector2(0.5f, 0.34f);
+                pedRt.pivot = new Vector2(0.5f, 0.5f);
+                pedRt.sizeDelta = new Vector2(215f, 44f);
+                pedRt.anchoredPosition = new Vector2(-10f, 0f);
+
+                UnityEngine.UI.Image pedImg = pedObj.AddComponent<UnityEngine.UI.Image>();
+                pedImg.sprite = shadowSprite;
+                pedImg.preserveAspect = true;
+                pedImg.raycastTarget = false;
+                pedImg.color = Color.white;
+            }
+
+            List<Sprite> loadedFrames = new List<Sprite>(7);
+            for (int i = 0; i < 7; i++)
+            {
+                Sprite frame = Resources.Load<Sprite>($"UI/MetaSkin/hero_idle_{i}");
+                if (frame != null) loadedFrames.Add(frame);
+            }
+
+            if (loadedFrames.Count == 0)
+            {
+                CharacterInfoSO baseSo = MetaUIHelper.GetPlayerBaseStatSO();
+                Sprite fallback = baseSo != null ? (baseSo.portraitSprite ?? baseSo.defaultCharacterSprite) : null;
+                if (fallback != null) loadedFrames.Add(fallback);
+            }
+
+            heroIdleFrames = loadedFrames.ToArray();
+            heroAnimFrameIdx = 0;
+            heroAnimTimer = 0f;
+
+            GameObject heroObj = new GameObject("HeroShowcaseImg");
+            heroObj.transform.SetParent(showcaseRt, false);
+            RectTransform heroRt = heroObj.AddComponent<RectTransform>();
+            heroRt.anchorMin = new Vector2(0.08f, 0.32f);
+            heroRt.anchorMax = new Vector2(0.92f, 0.96f);
+            heroRt.offsetMin = Vector2.zero;
+            heroRt.offsetMax = Vector2.zero;
+            heroRt.anchoredPosition = new Vector2(-24f, 0f);
+
+            heroShowcaseImage = heroObj.AddComponent<UnityEngine.UI.Image>();
+            heroShowcaseImage.preserveAspect = true;
+            heroShowcaseImage.raycastTarget = false;
+            if (heroIdleFrames.Length > 0)
+            {
+                heroShowcaseImage.sprite = heroIdleFrames[0];
+                heroShowcaseImage.color = Color.white;
+            }
+            else
+            {
+                heroShowcaseImage.color = new Color(1f, 1f, 1f, 0f);
+            }
         }
 
         // 3. Dòng nhắc tối giản không khung nặng nề phía dưới bệ đá

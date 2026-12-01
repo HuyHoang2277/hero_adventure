@@ -328,6 +328,13 @@ public class BaseCharacter : MonoBehaviour
         }
 
         CombatVFXManager.Instance?.PlaySkillBurst(target.transform.position, burstColor);
+        if (this is Player)
+        {
+            CombatVFXManager.Instance?.PlaySingleProjectileAndHit(
+                transform.position + Vector3.up * 0.12f,
+                target.transform.position + Vector3.up * 0.12f,
+                0.14f);
+        }
         CombatVFXManager.Instance?.TriggerHitStop(0.068f);
         CombatVFXManager.Instance?.TriggerHaptic(55);
 
@@ -345,7 +352,8 @@ public class BaseCharacter : MonoBehaviour
         string skillTitle,
         Color burstColor,
         float shieldBreakBonusRatio = 0.25f,
-        float shieldBreakWeakenRatio = 0.25f)
+        float shieldBreakWeakenRatio = 0.25f,
+        Vector3? aoeAnchorOverride = null)
     {
         if (targets == null || targets.Count == 0) yield break;
 
@@ -362,14 +370,15 @@ public class BaseCharacter : MonoBehaviour
         if (living.Count == 0) yield break;
         avgPos /= living.Count;
 
-        Vector3 direction = (transform.position - avgPos).normalized;
-        if (direction.sqrMagnitude < 0.001f) direction = Vector3.left;
-        Vector3 attackPosition = avgPos + direction * 1.15f;
+        Vector3 jumpAnchor = aoeAnchorOverride.HasValue ? aoeAnchorOverride.Value : avgPos;
+        Vector3 attackPosition = jumpAnchor + Vector3.left * 0.45f;
         yield return StartCoroutine(MoveToPosition(attackPosition, 11f));
 
-        string animParam = HasAnimatorParameter(GameConstants.AnimParams.IsSkillAttacking)
-            ? GameConstants.AnimParams.IsSkillAttacking
-            : GameConstants.AnimParams.IsCritAttacking;
+        string animParam = HasAnimatorParameter(GameConstants.AnimParams.IsSkillAoeAttacking)
+            ? GameConstants.AnimParams.IsSkillAoeAttacking
+            : (HasAnimatorParameter(GameConstants.AnimParams.IsSkillAttacking)
+                ? GameConstants.AnimParams.IsSkillAttacking
+                : GameConstants.AnimParams.IsCritAttacking);
 
         if (!string.IsNullOrEmpty(skillTitle))
         {
@@ -402,6 +411,10 @@ public class BaseCharacter : MonoBehaviour
 
         CombatVFXManager.Instance?.TriggerHitStop(0.068f);
         CombatVFXManager.Instance?.TriggerHaptic(55);
+        if (this is Player)
+        {
+            CombatVFXManager.Instance?.PlayAoeSkillEffect(jumpAnchor + Vector3.down * 0.35f);
+        }
 
         for (int i = 0; i < living.Count; i++)
         {
@@ -409,12 +422,12 @@ public class BaseCharacter : MonoBehaviour
             if (t == null || t.IsDead()) continue;
             bool isCrit;
             float dmg = CalculateDamage(out isCrit) * damageMultiplier;
-            CombatVFXManager.Instance?.PlaySkillBurst(t.transform.position, burstColor);
             t.TakeDamage(dmg, isCrit, this, 0f, shieldBreakBonusRatio, shieldBreakWeakenRatio);
         }
 
         yield return new WaitForSeconds(Mathf.Max(0.05f, animLength - impactDelay));
         animator.SetBool(animParam, false);
+        yield return null;
 
         yield return StartCoroutine(MoveToPosition(originalPosition, 11f));
     }

@@ -69,10 +69,20 @@ public class GameplayUIManager : MonoBehaviour
     private UnityEngine.UI.Image skillStanceBg;
     private TextMeshProUGUI skillStanceLabel;
 
+    // Special Skill Action Bar (hiện AOE / ULT khi đầy Mana + nút AUTO bên cạnh)
+    private GameObject skillActionBarObj;
+    private UnityEngine.UI.Button castAoeButton;
+    private UnityEngine.UI.Button castUltButton;
+    private UnityEngine.UI.Button autoSkillButton;
+    private UnityEngine.UI.Image autoSkillBg;
+    private TextMeshProUGUI autoSkillLabel;
+
     private static readonly Color SpeedNormalBgColor = new Color(0.18f, 0.22f, 0.30f, 0.94f);
     private static readonly Color SpeedFastBgColor = new Color(0.92f, 0.56f, 0.08f, 0.96f);
     private static readonly Color StanceAegisBgColor = new Color(0.14f, 0.42f, 0.78f, 0.96f);
     private static readonly Color StanceAoeBgColor = new Color(0.80f, 0.32f, 0.14f, 0.96f);
+    private static readonly Color AutoOnBgColor = new Color(0.16f, 0.62f, 0.36f, 0.96f);
+    private static readonly Color AutoOffBgColor = new Color(0.20f, 0.24f, 0.34f, 0.94f);
 
 
     [Header("Turn & Round UI")]
@@ -139,6 +149,7 @@ public class GameplayUIManager : MonoBehaviour
         EnsureSpeedToggleButton();
         EnsureQuickGuideButton();
         EnsureSkillStanceButton();
+        EnsureSkillActionBar();
         EnsureNotificationBanner();
         EnsureTurnPhaseStatusWidget();
         ConfigureBattleStatBarLayout();
@@ -167,6 +178,8 @@ public class GameplayUIManager : MonoBehaviour
         float speed = BattleManager.Instance != null ? BattleManager.Instance.CurrentBattleSpeed : 1f;
         UpdateSpeedButtonUI(speed);
         UpdateSkillStanceUI(BattleManager.Instance != null ? BattleManager.Instance.CurrentSkillStance : HeroSkillStance.AegisSingle);
+        UpdateAutoSkillUI(BattleManager.Instance != null && BattleManager.Instance.IsAutoCastSkill);
+        RefreshSkillActionBar();
 
         if (notificationBannerGroup != null)
         {
@@ -242,20 +255,147 @@ public class GameplayUIManager : MonoBehaviour
     private void OnSkillStanceToggleClicked()
     {
         AudioManager.Instance?.PlaySoundButtonClick();
-        BattleManager.Instance?.ToggleSkillStance();
+        BattleManager.Instance?.ToggleAutoCastSkill();
     }
 
     public void UpdateSkillStanceUI(HeroSkillStance stance)
     {
-        bool isAoe = stance == HeroSkillStance.WhirlwindAoe;
-        if (skillStanceLabel != null)
+        // Đã thay nút chọn Stance trên cùng bằng nút AUTO ON/OFF
+    }
+
+    public void UpdateAutoSkillUI(bool isAuto)
+    {
+        if (autoSkillLabel != null)
         {
-            skillStanceLabel.text = isAoe ? "ULT: AOE" : "ULT: AEGIS";
+            autoSkillLabel.text = isAuto ? "AUTO: ON" : "AUTO: OFF";
         }
-        if (skillStanceBg != null)
+        if (autoSkillBg != null)
         {
-            skillStanceBg.color = isAoe ? StanceAoeBgColor : StanceAegisBgColor;
+            autoSkillBg.color = isAuto ? AutoOnBgColor : AutoOffBgColor;
         }
+        RefreshSkillActionBar();
+    }
+
+    public void RefreshSkillActionBar(Player overridePlayer = null)
+    {
+        if (skillActionBarObj == null) return;
+
+        Player p = overridePlayer != null
+            ? overridePlayer
+            : (BattleManager.Instance != null ? BattleManager.Instance.Player : null);
+
+        bool isAuto = BattleManager.Instance != null && BattleManager.Instance.IsAutoCastSkill;
+        bool manaFull = p != null && !p.IsDead() && p.IsManaFull;
+        bool showManualButtons = !isAuto && manaFull;
+        bool canCastNow = showManualButtons &&
+                          BattleManager.Instance != null &&
+                          BattleManager.Instance.CurrentState == GameState.PlayerTurn;
+
+        skillActionBarObj.SetActive(showManualButtons);
+        if (castAoeButton != null)
+        {
+            castAoeButton.gameObject.SetActive(showManualButtons);
+            castAoeButton.interactable = canCastNow;
+        }
+        if (castUltButton != null)
+        {
+            castUltButton.gameObject.SetActive(showManualButtons);
+            castUltButton.interactable = canCastNow;
+        }
+    }
+
+    private void EnsureSkillActionBar()
+    {
+        if (skillActionBarObj != null) return;
+
+        Transform existing = transform.Find("SkillActionBar");
+        if (existing != null) Destroy(existing.gameObject);
+
+        skillActionBarObj = new GameObject("SkillActionBar");
+        skillActionBarObj.transform.SetParent(transform, false);
+
+        RectTransform barRt = skillActionBarObj.AddComponent<RectTransform>();
+        barRt.anchorMin = new Vector2(0.5f, 1f);
+        barRt.anchorMax = new Vector2(0.5f, 1f);
+        barRt.pivot = new Vector2(0.5f, 0.5f);
+        barRt.sizeDelta = new Vector2(360f, 64f);
+        barRt.anchoredPosition = new Vector2(0f, -138f);
+
+        HorizontalLayoutGroup layout = skillActionBarObj.AddComponent<HorizontalLayoutGroup>();
+        layout.spacing = 14f;
+        layout.childAlignment = TextAnchor.MiddleCenter;
+        layout.childControlWidth = false;
+        layout.childControlHeight = false;
+        layout.childForceExpandWidth = false;
+        layout.childForceExpandHeight = false;
+
+        castAoeButton = CreateSkillActionButton(
+            barRt,
+            "CastAoeButton",
+            "SKILL: AOE",
+            new Color(0.58f, 0.22f, 0.78f, 0.96f),
+            165f,
+            () =>
+            {
+                AudioManager.Instance?.PlaySoundButtonClick();
+                BattleManager.Instance?.CastManualSkill(HeroSkillStance.WhirlwindAoe);
+            });
+
+        castUltButton = CreateSkillActionButton(
+            barRt,
+            "CastUltButton",
+            "SKILL: ULT",
+            new Color(0.16f, 0.44f, 0.88f, 0.96f),
+            165f,
+            () =>
+            {
+                AudioManager.Instance?.PlaySoundButtonClick();
+                BattleManager.Instance?.CastManualSkill(HeroSkillStance.AegisSingle);
+            });
+
+        skillActionBarObj.SetActive(false);
+    }
+
+    private UnityEngine.UI.Button CreateSkillActionButton(
+        Transform parent,
+        string name,
+        string text,
+        Color bgColor,
+        float width,
+        UnityEngine.Events.UnityAction onClick)
+    {
+        RectTransform cardRt = MetaUIHelper.CreateFramedCard(
+            parent,
+            name,
+            bgColor,
+            new Color(0.92f, 0.74f, 0.34f, 0.98f),
+            3f);
+        cardRt.sizeDelta = new Vector2(width, 56f);
+
+        UnityEngine.UI.Image borderImg = cardRt.GetComponent<UnityEngine.UI.Image>();
+        if (borderImg != null) borderImg.raycastTarget = true;
+
+        Transform fill = cardRt.Find("Fill");
+        UnityEngine.UI.Image bgImg = fill != null ? fill.GetComponent<UnityEngine.UI.Image>() : borderImg;
+
+        UnityEngine.UI.Button btn = cardRt.gameObject.AddComponent<UnityEngine.UI.Button>();
+        btn.targetGraphic = bgImg;
+        btn.onClick.AddListener(onClick);
+
+        TextMeshProUGUI label = MetaUIHelper.CreateText(
+            fill != null ? fill : cardRt,
+            "Label",
+            text,
+            22f,
+            Color.white,
+            TextAlignmentOptions.Center,
+            FontStyles.Bold);
+        label.enableAutoSizing = true;
+        label.fontSizeMin = 14f;
+        label.fontSizeMax = 22f;
+        label.enableWordWrapping = false;
+
+        return btn;
     }
 
     private void EnsureSkillStanceButton()
@@ -292,18 +432,21 @@ public class GameplayUIManager : MonoBehaviour
 
         Transform fill = cardRt.Find("Fill");
         skillStanceBg = fill != null ? fill.GetComponent<UnityEngine.UI.Image>() : borderImg;
+        autoSkillBg = skillStanceBg;
 
         skillStanceButton = cardRt.gameObject.AddComponent<UnityEngine.UI.Button>();
         skillStanceButton.targetGraphic = skillStanceBg;
+        autoSkillButton = skillStanceButton;
 
         skillStanceLabel = MetaUIHelper.CreateText(
             fill != null ? fill : cardRt,
             "Label",
-            "ULT: AEGIS",
+            "AUTO: OFF",
             22f,
             Color.white,
             TextAlignmentOptions.Center,
             FontStyles.Bold);
+        autoSkillLabel = skillStanceLabel;
         skillStanceLabel.enableAutoSizing = true;
         skillStanceLabel.fontSizeMin = 14f;
         skillStanceLabel.fontSizeMax = 22f;
@@ -502,12 +645,14 @@ public class GameplayUIManager : MonoBehaviour
     {
         HideTargetSelectionPrompt();
         SetTurnPhaseStatus("YOUR TURN", new Color(0.32f, 0.92f, 0.54f, 1f));
+        RefreshSkillActionBar();
     }
 
     private void HandleEnemyTurnStart(object param)
     {
         HideTargetSelectionPrompt();
         SetTurnPhaseStatus("ENEMY TURN", new Color(0.98f, 0.44f, 0.38f, 1f));
+        RefreshSkillActionBar();
     }
 
     private void HandleTargetSelectionRequired(object param)
@@ -1197,6 +1342,7 @@ public class GameplayUIManager : MonoBehaviour
             }
 
             SyncPlayerPortrait(player);
+            RefreshSkillActionBar(player);
         }
     }
 

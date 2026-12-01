@@ -26,6 +26,7 @@ public static class GameConstants
         public const string IsBaseAttacking = "IsBaseAttacking";
         public const string IsCritAttacking = "IsCritAttacking";
         public const string IsSkillAttacking = "IsSkillAttacking";
+        public const string IsSkillAoeAttacking = "IsSkillAoeAttacking";
         public const string IsHurting = "IsHurting";
         public const string IsBlocking = "IsBlocking";
         public const string IsDie = "IsDie";

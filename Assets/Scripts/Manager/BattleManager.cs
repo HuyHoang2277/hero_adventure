@@ -76,12 +76,17 @@ public class BattleManager : Singleton<BattleManager>
     private HeroSkillStance currentSkillStance = HeroSkillStance.AegisSingle;
     public HeroSkillStance CurrentSkillStance => currentSkillStance;
 
+    private bool autoCastSkill = false;
+    public bool IsAutoCastSkill => autoCastSkill;
+
     private float currentBattleSpeed = 1f;
     public float CurrentBattleSpeed => currentBattleSpeed;
     public bool IsFastSpeed => currentBattleSpeed > 1.5f;
 
     private Enemy currentActingEnemy;
     private int enemyRotationCursor = 0;
+    private Vector3[] currentWaveSpawnPositions;
+    private int currentWaveInitialEnemyCount = 0;
 
     [Header("Enemy Spawner Settings")]
     [SerializeField] private Enemy enemyPrefab;
@@ -228,6 +233,7 @@ public class BattleManager : Singleton<BattleManager>
         ApplyCurrentTimeScale();
         gameplayUIManager?.UpdateSpeedButtonUI(currentBattleSpeed);
         gameplayUIManager?.UpdateSkillStanceUI(currentSkillStance);
+        gameplayUIManager?.UpdateAutoSkillUI(autoCastSkill);
         currentStrategy.Initialize(this);
         StartCoroutine(currentStrategy.OnWaveCleared(this));
     }
@@ -239,9 +245,205 @@ public class BattleManager : Singleton<BattleManager>
             : HeroSkillStance.AegisSingle;
         gameplayUIManager?.UpdateSkillStanceUI(currentSkillStance);
         string msg = currentSkillStance == HeroSkillStance.AegisSingle
-            ? "SKILL STANCE: AEGIS (Single 2.2x + 15% SHD)"
-            : "SKILL STANCE: WHIRLWIND (AOE 1.25x All + 8% SHD)";
+            ? "AUTO STANCE: ULT (Single 2.2x + 15% SHD)"
+            : "AUTO STANCE: AOE (All 1.25x + 8% SHD)";
         gameplayUIManager?.ShowNotificationBanner(msg, new Color(0.14f, 0.36f, 0.68f, 0.94f), 0.95f);
+    }
+
+    public void ToggleAutoCastSkill()
+    {
+        autoCastSkill = !autoCastSkill;
+        gameplayUIManager?.UpdateAutoSkillUI(autoCastSkill);
+        string msg = autoCastSkill
+            ? $"AUTO SKILL: ON ({(currentSkillStance == HeroSkillStance.WhirlwindAoe ? "AOE" : "ULT")})"
+            : "AUTO SKILL: OFF (Manual AOE / ULT)";
+        gameplayUIManager?.ShowNotificationBanner(
+            msg,
+            autoCastSkill ? new Color(0.16f, 0.56f, 0.34f, 0.94f) : new Color(0.24f, 0.30f, 0.40f, 0.94f),
+            0.95f);
+
+        if (autoCastSkill &&
+            currentState == GameState.PlayerTurn &&
+            player != null &&
+            !player.IsDead() &&
+            player.IsManaFull &&
+            activeEnemies.Exists(e => e != null && !e.IsDead()))
+        {
+            List<Enemy> living = activeEnemies.FindAll(e => e != null && !e.IsDead());
+            HeroSkillStance chosen = ChooseAutoSkillStance(living);
+            currentSkillStance = chosen;
+            StartCoroutine(CastManualSkillRoutine(chosen));
+        }
+    }
+
+    private HeroSkillStance ChooseAutoSkillStance(List<Enemy> livingNow)
+    {
+        if (livingNow == null || livingNow.Count <= 1)
+        {
+            return HeroSkillStance.AegisSingle;
+        }
+
+        if (livingNow.Count >= 3)
+        {
+            return HeroSkillStance.WhirlwindAoe;
+        }
+
+        // Với 2 quái: nếu 1 con sắp chết và con kia trâu/Boss -> dùng ULT kết liễu hoặc dồn sát thương;
+        // nếu cả 2 còn nhiều máu -> dùng AOE
+        float minHp = float.MaxValue;
+        float maxHp = 0f;
+        for (int i = 0; i < livingNow.Count; i++)
+        {
+            float hp = livingNow[i].CurrentHealth;
+            if (hp < minHp) minHp = hp;
+            if (hp > maxHp) maxHp = hp;
+        }
+
+        float baseDmg = player != null ? player.CurrentDamage : 15f;
+        if (minHp <= baseDmg * 1.15f && maxHp >= baseDmg * 3.0f)
+        {
+            return HeroSkillStance.AegisSingle;
+        }
+
+        return HeroSkillStance.WhirlwindAoe;
+    }
+
+    private Vector3? GetAoeAnchorPosition()
+    {
+        if (currentWaveSpawnPositions == null || currentWaveSpawnPositions.Length == 0)
+        {
+            return null;
+        }
+
+        if (currentWaveInitialEnemyCount >= 3 && currentWaveSpawnPositions.Length >= 3)
+        {
+            return currentWaveSpawnPositions[1];
+        }
+
+        return currentWaveSpawnPositions[0];
+    }
+
+    public void CastManualSkill(HeroSkillStance stance)
+    {
+        if (currentState != GameState.PlayerTurn) return;
+        if (player == null || player.IsDead() || !player.IsManaFull) return;
+        if (!activeEnemies.Exists(e => e != null && !e.IsDead())) return;
+
+        currentSkillStance = stance;
+        gameplayUIManager?.UpdateSkillStanceUI(currentSkillStance);
+        StartCoroutine(CastManualSkillRoutine(stance));
+    }
+
+    private IEnumerator CastManualSkillRoutine(HeroSkillStance stance)
+    {
+        List<Enemy> livingNow = activeEnemies.FindAll(e => e != null && !e.IsDead());
+        if (livingNow.Count == 0) yield break;
+
+        Enemy selectedTarget = null;
+        if (stance == HeroSkillStance.AegisSingle)
+        {
+            if (livingNow.Count == 1)
+            {
+                selectedTarget = livingNow[0];
+            }
+            else if (enemySelectionManager != null)
+            {
+                currentState = GameState.SelectingTarget;
+                yield return StartCoroutine(
+                    enemySelectionManager.SelectTarget(activeEnemies, (t) => selectedTarget = t)
+                );
+            }
+            else
+            {
+                selectedTarget = livingNow[0];
+            }
+        }
+
+        currentState = GameState.Matching;
+        yield return StartCoroutine(ExecutePlayerSkillRoutine(stance, selectedTarget));
+
+        activeEnemies.RemoveAll(e => e == null || e.IsDead());
+        if (activeEnemies.Count == 0)
+        {
+            currentActingEnemy = null;
+            gameGrid?.ClearAllLocks();
+            if (AudioManager.Instance != null) AudioManager.Instance.PlayWaveClear();
+            StartCoroutine(currentStrategy.OnWaveCleared(this));
+            yield break;
+        }
+
+        RefreshActingEnemyIntent(false);
+        if (!player.IsDead())
+        {
+            currentState = GameState.PlayerTurn;
+        }
+    }
+
+    private IEnumerator ExecutePlayerSkillRoutine(HeroSkillStance stance, Enemy selectedTarget)
+    {
+        if (player == null || player.IsDead() || !player.IsManaFull) yield break;
+        List<Enemy> livingNow = activeEnemies.FindAll(e => e != null && !e.IsDead());
+        if (livingNow.Count == 0) yield break;
+
+        float gemMasteryMult = player.GemPowerMultiplier;
+        player.ConsumeAllMana();
+
+        if (stance == HeroSkillStance.WhirlwindAoe)
+        {
+            float whirlShield = Mathf.Round(player.CurrentMaxHealth * whirlwindShieldPercent * 10f) / 10f;
+            if (whirlShield > 0f) player.AddShield(whirlShield);
+
+            gameplayUIManager?.ShowNotificationBanner(
+                $"AOE SKILL!  +{Mathf.RoundToInt(whirlShield)} SHD",
+                new Color(0.58f, 0.24f, 0.78f, 0.94f),
+                0.95f);
+
+            List<BaseCharacter> aoeTargets = new List<BaseCharacter>(livingNow.Count);
+            for (int i = 0; i < livingNow.Count; i++) aoeTargets.Add(livingNow[i]);
+
+            yield return StartCoroutine(player.PerformWhirlwindSkillSequence(
+                aoeTargets,
+                whirlwindDamageMultiplier * gemMasteryMult,
+                "AOE SKILL!",
+                new Color(0.72f, 0.36f, 1f, 1f),
+                shieldBreakBonusDamageRatio,
+                shieldBreakWeakenRatio,
+                GetAoeAnchorPosition()));
+
+            yield return new WaitForSeconds(0.25f);
+        }
+        else
+        {
+            Enemy skillTarget = (selectedTarget != null && !selectedTarget.IsDead())
+                ? selectedTarget
+                : livingNow[0];
+
+            float skillShield = Mathf.Round(player.CurrentMaxHealth * playerSkillShieldPercent * 10f) / 10f;
+            if (skillShield > 0f) player.AddShield(skillShield);
+
+            gameplayUIManager?.ShowNotificationBanner(
+                $"ULTIMATE!  +{Mathf.RoundToInt(skillShield)} SHD",
+                new Color(0.18f, 0.44f, 0.88f, 0.94f),
+                0.95f);
+
+            yield return StartCoroutine(player.PerformSkillAttackSequence(
+                skillTarget,
+                playerSkillDamageMultiplier * gemMasteryMult,
+                "ULTIMATE!",
+                new Color(0.42f, 0.76f, 1f, 1f),
+                0f,
+                shieldBreakBonusDamageRatio,
+                shieldBreakWeakenRatio));
+
+            if (skillTarget.IsDead() && skillTarget.LastOverkillDamage >= 1f)
+            {
+                yield return StartCoroutine(RunOverkillCleave(skillTarget, 1.0f));
+            }
+
+            yield return new WaitForSeconds(0.25f);
+            skillTarget.HideTargetIndicator();
+            gameplayUIManager?.HideEnemyInfo();
+        }
     }
 
     private float GetCurrentEnemyShieldPierceRatio()
@@ -390,6 +592,8 @@ public class BattleManager : Singleton<BattleManager>
 
         int spawnCount = Mathf.Min(enemiesToSpawn.Count, spawnPoints.Length);
         Vector3[] alignedPositions = BuildAlignedEnemyPositions(spawnCount);
+        currentWaveSpawnPositions = alignedPositions;
+        currentWaveInitialEnemyCount = spawnCount;
 
         for (int i = 0; i < spawnCount; i++)
         {
@@ -628,6 +832,12 @@ public class BattleManager : Singleton<BattleManager>
         // Phần % MaxHP chỉ hưởng 50% hệ số tăng thêm từ Gem Mastery để tránh lạm phát hồi/giáp ở Late-Game
         float maxHpPercentScale = 1f + Mathf.Max(0f, gemMasteryMult - 1f) * gemMaxHpScaleWeight;
 
+        if (turnDamage > 0f)
+        {
+            float bonusDmg = Mathf.Max(1f, Mathf.Round(turnDamage * comboMultiplier * gemMasteryMult));
+            actor.AddDamage(bonusDmg);
+        }
+
         if (turnHealFlat > 0f || turnHealPercent > 0f)
         {
             float healAmount = (turnHealFlat * gemMasteryMult + actor.CurrentMaxHealth * turnHealPercent * maxHpPercentScale) * comboMultiplier;
@@ -698,7 +908,7 @@ public class BattleManager : Singleton<BattleManager>
                     player.Heal(player.Match4BonusHeal);
                 }
 
-                bool willCastSkill = player != null && !player.IsDead() && player.IsManaFull;
+                bool willCastSkill = autoCastSkill && player != null && !player.IsDead() && player.IsManaFull;
                 bool useWhirlwind = willCastSkill && currentSkillStance == HeroSkillStance.WhirlwindAoe;
                 bool needsSingleTarget = turnDamage > 0f || (willCastSkill && !useWhirlwind);
 
@@ -743,70 +953,13 @@ public class BattleManager : Singleton<BattleManager>
                         gameplayUIManager?.HideEnemyInfo();
                     }
 
-                    // Tự xả Skill khi đầy 100 MP: Aegis Slash (đơn mục tiêu + 15% Shield) hoặc Whirlwind (AOE toàn bộ quái + 8% Shield)
+                    // Tự xả Skill khi AUTO bật & đầy 100 MP (tự chọn ULT hoặc AOE theo số lượng & máu quái)
                     if (willCastSkill && player != null && !player.IsDead() && player.IsManaFull)
                     {
-                        List<Enemy> livingNow = activeEnemies.FindAll(e => e != null && !e.IsDead());
-                        if (livingNow.Count > 0)
-                        {
-                            player.ConsumeAllMana();
-
-                            if (useWhirlwind)
-                            {
-                                float whirlShield = Mathf.Round(player.CurrentMaxHealth * whirlwindShieldPercent * 10f) / 10f;
-                                if (whirlShield > 0f) player.AddShield(whirlShield);
-
-                                gameplayUIManager?.ShowNotificationBanner(
-                                    $"WHIRLWIND AOE!  +{Mathf.RoundToInt(whirlShield)} SHD",
-                                    new Color(0.84f, 0.36f, 0.12f, 0.94f),
-                                    0.95f);
-
-                                List<BaseCharacter> aoeTargets = new List<BaseCharacter>(livingNow.Count);
-                                for (int i = 0; i < livingNow.Count; i++) aoeTargets.Add(livingNow[i]);
-
-                                yield return StartCoroutine(player.PerformWhirlwindSkillSequence(
-                                    aoeTargets,
-                                    whirlwindDamageMultiplier * gemMasteryMult,
-                                    "WHIRLWIND!",
-                                    new Color(1f, 0.56f, 0.18f, 1f),
-                                    shieldBreakBonusDamageRatio,
-                                    shieldBreakWeakenRatio));
-
-                                yield return new WaitForSeconds(0.25f);
-                            }
-                            else
-                            {
-                                Enemy skillTarget = (selectedTarget != null && !selectedTarget.IsDead())
-                                    ? selectedTarget
-                                    : livingNow[0];
-
-                                float skillShield = Mathf.Round(player.CurrentMaxHealth * playerSkillShieldPercent * 10f) / 10f;
-                                if (skillShield > 0f) player.AddShield(skillShield);
-
-                                gameplayUIManager?.ShowNotificationBanner(
-                                    $"AEGIS SLASH!  +{Mathf.RoundToInt(skillShield)} SHD",
-                                    new Color(0.14f, 0.48f, 0.86f, 0.94f),
-                                    0.95f);
-
-                                yield return StartCoroutine(player.PerformSkillAttackSequence(
-                                    skillTarget,
-                                    playerSkillDamageMultiplier * gemMasteryMult,
-                                    "AEGIS SLASH!",
-                                    new Color(0.28f, 0.82f, 1f, 1f),
-                                    0f,
-                                    shieldBreakBonusDamageRatio,
-                                    shieldBreakWeakenRatio));
-
-                                if (skillTarget.IsDead() && skillTarget.LastOverkillDamage >= 1f)
-                                {
-                                    yield return StartCoroutine(RunOverkillCleave(skillTarget, 1.0f));
-                                }
-
-                                yield return new WaitForSeconds(0.25f);
-                                skillTarget.HideTargetIndicator();
-                                gameplayUIManager?.HideEnemyInfo();
-                            }
-                        }
+                        List<Enemy> livingAuto = activeEnemies.FindAll(e => e != null && !e.IsDead());
+                        HeroSkillStance autoStance = ChooseAutoSkillStance(livingAuto);
+                        currentSkillStance = autoStance;
+                        yield return StartCoroutine(ExecutePlayerSkillRoutine(autoStance, selectedTarget));
                     }
                 }
             }
