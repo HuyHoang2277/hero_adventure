@@ -76,6 +76,7 @@ public class GameplayUIManager : MonoBehaviour
     private UnityEngine.UI.Button autoSkillButton;
     private UnityEngine.UI.Image autoSkillBg;
     private TextMeshProUGUI autoSkillLabel;
+    private float? activeTurnDamagePreview;
 
     private static readonly Color SpeedNormalBgColor = new Color(0.18f, 0.22f, 0.30f, 0.94f);
     private static readonly Color SpeedFastBgColor = new Color(0.92f, 0.56f, 0.08f, 0.96f);
@@ -1324,7 +1325,19 @@ public class GameplayUIManager : MonoBehaviour
 
             if (hpText != null) hpText.text = $"{curHp}/{maxHp}";
             if (shieldText != null) shieldText.text = $"{shd}";
-            if (damageText != null) damageText.text = $"{dmg}";
+            if (damageText != null)
+            {
+                if (activeTurnDamagePreview.HasValue && activeTurnDamagePreview.Value > player.CurrentDamage)
+                {
+                    damageText.text = $"{Mathf.RoundToInt(activeTurnDamagePreview.Value)}";
+                    damageText.color = new Color(1f, 0.78f, 0.25f, 1f);
+                }
+                else
+                {
+                    damageText.text = $"{dmg}";
+                    damageText.color = Color.white;
+                }
+            }
             if (critRateText != null) critRateText.text = $"{crit}%";
             if (critDamageText != null) critDamageText.text = $"{cDmg}%";
             if (blockRateText != null) blockRateText.text = $"{dodge}%";
@@ -1344,6 +1357,24 @@ public class GameplayUIManager : MonoBehaviour
             SyncPlayerPortrait(player);
             RefreshSkillActionBar(player);
         }
+    }
+
+    public void UpdatePlayerDamagePreview(float turnPreviewDamage, float baseDamage)
+    {
+        activeTurnDamagePreview = turnPreviewDamage;
+        if (damageText == null) return;
+        int preview = Mathf.RoundToInt(turnPreviewDamage);
+        int baseVal = Mathf.RoundToInt(baseDamage);
+        damageText.text = preview > baseVal ? $"{preview}" : $"{baseVal}";
+        damageText.color = preview > baseVal ? new Color(1f, 0.78f, 0.25f, 1f) : Color.white;
+    }
+
+    public void ClearPlayerDamagePreview(float baseDamage)
+    {
+        activeTurnDamagePreview = null;
+        if (damageText == null) return;
+        damageText.text = $"{Mathf.RoundToInt(baseDamage)}";
+        damageText.color = Color.white;
     }
 
     private bool battleStatBarLayoutApplied = false;

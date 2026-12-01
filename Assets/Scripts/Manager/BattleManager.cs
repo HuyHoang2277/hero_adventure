@@ -761,6 +761,11 @@ public class BattleManager : Singleton<BattleManager>
         turnCritRate = 0f;
         turnCritDamage = 0f;
         turnDodge = 0f;
+
+        if (player != null)
+        {
+            gameplayUIManager?.ClearPlayerDamagePreview(player.CurrentDamage);
+        }
     }
 
     private static float GetCascadeFalloff(int cascadeStep)
@@ -824,6 +829,13 @@ public class BattleManager : Singleton<BattleManager>
                     break;
                 case GemType.Dodge: turnDodge += totalPower; break;
             }
+
+            if (currentState != GameState.EnemyTurn && turnDamage > 0f)
+            {
+                float comboMult = Mathf.Min(maxComboMultiplier, 1f + Mathf.Max(0, currentTurnMatches - 1) * comboBonusPerMatch);
+                float previewDmg = player.CurrentDamage * turnDamage * comboMult * player.GemPowerMultiplier;
+                gameplayUIManager?.UpdatePlayerDamagePreview(previewDmg, player.CurrentDamage);
+            }
         }
     }
 
@@ -831,12 +843,6 @@ public class BattleManager : Singleton<BattleManager>
     {
         // Phần % MaxHP chỉ hưởng 50% hệ số tăng thêm từ Gem Mastery để tránh lạm phát hồi/giáp ở Late-Game
         float maxHpPercentScale = 1f + Mathf.Max(0f, gemMasteryMult - 1f) * gemMaxHpScaleWeight;
-
-        if (turnDamage > 0f)
-        {
-            float bonusDmg = Mathf.Max(1f, Mathf.Round(turnDamage * comboMultiplier * gemMasteryMult));
-            actor.AddDamage(bonusDmg);
-        }
 
         if (turnHealFlat > 0f || turnHealPercent > 0f)
         {

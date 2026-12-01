@@ -319,7 +319,7 @@ public class BaseCharacter : MonoBehaviour
         AnimatorStateInfo stateInfo = animator.IsInTransition(0) ? animator.GetNextAnimatorStateInfo(0) : animator.GetCurrentAnimatorStateInfo(0);
         float animLength = Mathf.Max(0.35f, stateInfo.length);
 
-        float impactDelay = animLength * 0.55f;
+        float impactDelay = animLength * 0.45f;
         yield return new WaitForSeconds(impactDelay);
 
         if (AudioManager.Instance != null)
@@ -398,11 +398,24 @@ public class BaseCharacter : MonoBehaviour
         animator.SetBool(animParam, true);
         yield return null;
 
-        AnimatorStateInfo stateInfo = animator.IsInTransition(0) ? animator.GetNextAnimatorStateInfo(0) : animator.GetCurrentAnimatorStateInfo(0);
-        float animLength = Mathf.Max(0.35f, stateInfo.length);
+        // Đợi Animator thực sự chuyển vào state SkillAoe để đọc đúng thời lượng và normalizedTime
+        float waitStateTimeout = 0f;
+        while (animator != null && !animator.GetCurrentAnimatorStateInfo(0).IsName("SkillAoe") && waitStateTimeout < 0.3f)
+        {
+            waitStateTimeout += Time.deltaTime;
+            yield return null;
+        }
 
-        float impactDelay = animLength * 0.55f;
-        yield return new WaitForSeconds(impactDelay);
+        // Chờ tới frame giậm xuống (~52% clip) mới gây sát thương
+        float impactTimeout = 0f;
+        while (animator != null &&
+               animator.GetCurrentAnimatorStateInfo(0).IsName("SkillAoe") &&
+               animator.GetCurrentAnimatorStateInfo(0).normalizedTime < 0.52f &&
+               impactTimeout < 1.5f)
+        {
+            impactTimeout += Time.deltaTime;
+            yield return null;
+        }
 
         if (AudioManager.Instance != null)
         {
@@ -411,10 +424,6 @@ public class BaseCharacter : MonoBehaviour
 
         CombatVFXManager.Instance?.TriggerHitStop(0.068f);
         CombatVFXManager.Instance?.TriggerHaptic(55);
-        if (this is Player)
-        {
-            CombatVFXManager.Instance?.PlayAoeSkillEffect(jumpAnchor + Vector3.down * 0.35f);
-        }
 
         for (int i = 0; i < living.Count; i++)
         {
@@ -425,7 +434,17 @@ public class BaseCharacter : MonoBehaviour
             t.TakeDamage(dmg, isCrit, this, 0f, shieldBreakBonusRatio, shieldBreakWeakenRatio);
         }
 
-        yield return new WaitForSeconds(Mathf.Max(0.05f, animLength - impactDelay));
+        // Chờ hết hẳn 100% clip SkillAoe (hết vòng nổ tím) rồi mới chuyển về Idle và lùi lại
+        float finishTimeout = 0f;
+        while (animator != null &&
+               animator.GetCurrentAnimatorStateInfo(0).IsName("SkillAoe") &&
+               animator.GetCurrentAnimatorStateInfo(0).normalizedTime < 0.98f &&
+               finishTimeout < 1.5f)
+        {
+            finishTimeout += Time.deltaTime;
+            yield return null;
+        }
+
         animator.SetBool(animParam, false);
         yield return null;
 
