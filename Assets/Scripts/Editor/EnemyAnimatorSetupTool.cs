@@ -162,6 +162,16 @@ public static class EnemyAnimatorSetupTool
             summaryLines.Add("• DemonKingBoss.asset → gỡ trùng BringerOfDeath, tạm về placeholder chờ sprite Boss cuối riêng");
         }
 
+        // Cắt luôn strip VFX 16 frame của chiêu Spell BringerOfDeath (để Resources.LoadAll<Sprite> sẵn sàng)
+        const string spellVfxPath = "Assets/Resources/VFX/BringerOfDeath_Spell.png";
+        if (AssetDatabase.LoadAssetAtPath<Texture2D>(spellVfxPath) != null)
+        {
+            if (ConfigureAndSliceSheet(spellVfxPath, 64, 64, 32f, new Vector2(0.5f, 0.0f)))
+            {
+                summaryLines.Add("• BringerOfDeath_Spell.png → cắt 16 frame VFX Spell (64×64, PPU=32, bottom-center)");
+            }
+        }
+
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
 

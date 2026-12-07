@@ -41,6 +41,7 @@ public class BaseCharacter : MonoBehaviour
 
     protected int weakenTurnsRemaining = 0;
     protected float weakenRatio = 0f;
+    protected bool hasCurseFloorVisual = false;
 
     protected enum BuffStatType
     {
@@ -65,6 +66,9 @@ public class BaseCharacter : MonoBehaviour
     private bool hasRecordedPrefabScale = false;
     protected SpriteRenderer runtimeGroundShadow;
     private static Sprite cachedShadowOvalSprite;
+    private Transform runtimeCurseFloorAnchor;
+    private SpriteRenderer runtimeCurseFloorRing;
+    private static Sprite cachedCurseSigilSprite;
 
     public float InitialSpawnY => hasRecordedInitialPos ? initialSpawnPosition.y : transform.position.y;
     public CharacterInfoSO BaseStatData => baseStatData;
@@ -98,6 +102,7 @@ public class BaseCharacter : MonoBehaviour
         activeTimedBuffs.Clear();
         weakenTurnsRemaining = 0;
         weakenRatio = 0f;
+        hasCurseFloorVisual = false;
         currentMaxHealth = baseStatData.maxHealth;
         currentHealth = currentMaxHealth;
         currentShield = baseStatData.baseShield;
@@ -128,6 +133,7 @@ public class BaseCharacter : MonoBehaviour
         transform.localScale = prefabBaseScale * scaleMult;
 
         UpdateRuntimeGroundShadow();
+        UpdateWeakenFloorRing();
         SyncOriginalPosition();
 
         if (animator != null)
@@ -361,6 +367,76 @@ public class BaseCharacter : MonoBehaviour
         yield return StartCoroutine(MoveToPosition(originalPosition, 11f));
     }
 
+    /// <summary>
+    /// Tung chiêu phép tầm xa tại chỗ (không chạy lại gần mục tiêu), đồng bộ animation Cast với VFX giáng xuống đầu mục tiêu.
+    /// </summary>
+    public IEnumerator PerformRangedSpellSkillSequence(
+        BaseCharacter target,
+        float damageMultiplier,
+        string skillTitle,
+        Color burstColor,
+        float shieldPierceRatio = 0f,
+        float shieldBreakBonusRatio = 0.25f,
+        float shieldBreakWeakenRatio = 0.25f)
+    {
+        if (target == null || target.IsDead()) yield break;
+
+        bool isCrit;
+        float rawDamage = CalculateDamage(out isCrit) * damageMultiplier;
+        string animParam = HasAnimatorParameter(GameConstants.AnimParams.IsSkillAttacking)
+            ? GameConstants.AnimParams.IsSkillAttacking
+            : GameConstants.AnimParams.IsCritAttacking;
+
+        if (!string.IsNullOrEmpty(skillTitle))
+        {
+            ObserverManager<EventID>.PostEvent(EventID.OnShowDamagePopup, new DamagePopupData
+            {
+                Position = transform.position + Vector3.up * 1.12f,
+                PopupType = FloatingPopupType.Skill,
+                CustomText = skillTitle
+            });
+        }
+
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.PlayAttackCritSwing();
+        }
+
+        if (animator != null) animator.SetBool(animParam, true);
+        yield return null;
+
+        AnimatorStateInfo stateInfo = animator != null
+            ? (animator.IsInTransition(0) ? animator.GetNextAnimatorStateInfo(0) : animator.GetCurrentAnimatorStateInfo(0))
+            : default;
+        float animLength = Mathf.Max(0.55f, stateInfo.length);
+
+        // Chờ Boss giơ tay đỉnh điểm rồi triệu hồi cột phép BringerOfDeath_Spell ngay trên vị trí Hero
+        float summonDelay = Mathf.Min(0.24f, animLength * 0.36f);
+        yield return new WaitForSeconds(summonDelay);
+
+        Vector3 targetFloorPos = target.transform.position + new Vector3(0f, -0.36f, 0f);
+        CombatVFXManager.Instance?.PlayBringerSpellEffect(targetFloorPos, 1.48f, 16f);
+
+        // Khớp đúng frame 6-7 của Spell 16fps (bàn tay/cột phép giáng xuống mặt đất ~0.38s sau khi triệu hồi)
+        float slamDelay = 0.38f;
+        yield return new WaitForSeconds(slamDelay);
+
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.PlayAttackHit();
+        }
+
+        CombatVFXManager.Instance?.PlaySkillBurst(target.transform.position, burstColor);
+        CombatVFXManager.Instance?.TriggerHitStop(0.068f);
+        CombatVFXManager.Instance?.TriggerHaptic(55);
+
+        target.TakeDamage(rawDamage, true, this, shieldPierceRatio, shieldBreakBonusRatio, shieldBreakWeakenRatio);
+
+        float remainAnim = Mathf.Max(0.06f, animLength - summonDelay - slamDelay);
+        yield return new WaitForSeconds(remainAnim);
+        if (animator != null) animator.SetBool(animParam, false);
+    }
+
     public IEnumerator PerformWhirlwindSkillSequence(
         List<BaseCharacter> targets,
         float damageMultiplier,
@@ -466,11 +542,104 @@ public class BaseCharacter : MonoBehaviour
         yield return StartCoroutine(MoveToPosition(originalPosition, 11f));
     }
 
-    public virtual void ApplyWeaken(float ratio, int turns)
+    public virtual void ApplyWeaken(float ratio, int turns, bool isCurseVisual = false)
     {
         if (ratio <= 0f || turns <= 0 || IsDead()) return;
         weakenRatio = Mathf.Clamp(Mathf.Max(weakenRatio, ratio), 0f, 0.50f);
         weakenTurnsRemaining = Mathf.Max(weakenTurnsRemaining, turns);
+        if (isCurseVisual) hasCurseFloorVisual = true;
+        UpdateWeakenFloorRing();
+    }
+
+    protected virtual void Update()
+    {
+        if (runtimeCurseFloorRing != null && runtimeCurseFloorRing.gameObject.activeInHierarchy)
+        {
+            runtimeCurseFloorRing.transform.Rotate(0f, 0f, 52f * Time.deltaTime);
+            float pulse = 0.68f + 0.24f * Mathf.Sin(Time.time * 4.5f);
+            Color c = runtimeCurseFloorRing.color;
+            c.a = pulse;
+            runtimeCurseFloorRing.color = c;
+        }
+    }
+
+    protected void UpdateWeakenFloorRing()
+    {
+        bool show = weakenTurnsRemaining > 0 && hasCurseFloorVisual && !IsDead();
+        if (!show)
+        {
+            if (runtimeCurseFloorAnchor != null)
+            {
+                runtimeCurseFloorAnchor.gameObject.SetActive(false);
+            }
+            return;
+        }
+
+        if (runtimeCurseFloorAnchor == null)
+        {
+            GameObject anchorObj = new GameObject("CurseFloorAnchor");
+            anchorObj.transform.SetParent(transform, false);
+            anchorObj.transform.localPosition = new Vector3(0f, -0.36f, 0f);
+            anchorObj.transform.localScale = new Vector3(1.18f, 0.44f, 1f);
+            runtimeCurseFloorAnchor = anchorObj.transform;
+
+            GameObject ringObj = new GameObject("CurseFloorSigil");
+            ringObj.transform.SetParent(runtimeCurseFloorAnchor, false);
+            ringObj.transform.localPosition = Vector3.zero;
+            ringObj.transform.localScale = Vector3.one;
+            runtimeCurseFloorRing = ringObj.AddComponent<SpriteRenderer>();
+            runtimeCurseFloorRing.sprite = GetOrCreateCurseSigilSprite();
+            runtimeCurseFloorRing.color = new Color(0.76f, 0.32f, 1.00f, 0.85f);
+        }
+
+        if (spriteRenderer != null && runtimeCurseFloorRing != null)
+        {
+            runtimeCurseFloorRing.sortingLayerID = spriteRenderer.sortingLayerID;
+            runtimeCurseFloorRing.sortingOrder = spriteRenderer.sortingOrder - 1;
+        }
+
+        runtimeCurseFloorAnchor.gameObject.SetActive(true);
+    }
+
+    private static Sprite GetOrCreateCurseSigilSprite()
+    {
+        if (cachedCurseSigilSprite != null) return cachedCurseSigilSprite;
+
+        const int s = 64;
+        Texture2D tex = new Texture2D(s, s, TextureFormat.RGBA32, false)
+        {
+            filterMode = FilterMode.Bilinear,
+            wrapMode = TextureWrapMode.Clamp
+        };
+
+        float c = (s - 1) * 0.5f;
+        for (int y = 0; y < s; y++)
+        {
+            for (int x = 0; x < s; x++)
+            {
+                float dx = (x - c) / c;
+                float dy = (y - c) / c;
+                float r = Mathf.Sqrt(dx * dx + dy * dy);
+                float angle = Mathf.Atan2(dy, dx);
+
+                float outerRing = Mathf.Exp(-Mathf.Pow((r - 0.86f) / 0.065f, 2f));
+                float innerRing = Mathf.Exp(-Mathf.Pow((r - 0.56f) / 0.055f, 2f)) * 0.82f;
+                float spokeWave = Mathf.Pow(Mathf.Abs(Mathf.Cos(angle * 4f)), 10f);
+                float runes = (r > 0.58f && r < 0.84f) ? spokeWave * 0.85f : 0f;
+                float mist = (r < 0.84f) ? (1f - r / 0.84f) * 0.24f : 0f;
+
+                float alpha = Mathf.Clamp01(Mathf.Max(Mathf.Max(outerRing, innerRing), runes) + mist);
+                Color col = (outerRing > 0.45f || runes > 0.45f)
+                    ? new Color(1.00f, 0.78f, 1.00f, alpha)
+                    : new Color(0.66f, 0.24f, 0.96f, alpha);
+                tex.SetPixel(x, y, col);
+            }
+        }
+        tex.Apply();
+
+        cachedCurseSigilSprite = Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 54f);
+        cachedCurseSigilSprite.name = "ProceduralCurseSigilRing";
+        return cachedCurseSigilSprite;
     }
 
     public virtual void AddMana(float amount, bool showPopup = true)
@@ -763,12 +932,25 @@ public class BaseCharacter : MonoBehaviour
         BroadcastUIUpdate();
     }
 
-    public virtual void TickTurnBuffs()
+    public virtual void TickWeakenTurn()
     {
         if (weakenTurnsRemaining > 0)
         {
             weakenTurnsRemaining--;
-            if (weakenTurnsRemaining <= 0) weakenRatio = 0f;
+            if (weakenTurnsRemaining <= 0)
+            {
+                weakenRatio = 0f;
+                hasCurseFloorVisual = false;
+            }
+            UpdateWeakenFloorRing();
+        }
+    }
+
+    public virtual void TickTurnBuffs(bool includeWeaken = true)
+    {
+        if (includeWeaken)
+        {
+            TickWeakenTurn();
         }
 
         if (activeTimedBuffs.Count == 0) return;
@@ -1004,6 +1186,8 @@ public class BaseCharacter : MonoBehaviour
 
     protected virtual void Die()
     {
+        hasCurseFloorVisual = false;
+        UpdateWeakenFloorRing();
         transform.DOKill();
         DestroyOrDespawn();
     }

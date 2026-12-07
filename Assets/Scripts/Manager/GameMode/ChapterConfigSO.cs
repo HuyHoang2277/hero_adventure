@@ -73,12 +73,27 @@ public class ChapterConfigSO : ScriptableObject
         return MapBackgroundSprite;
     }
 
+    [System.NonSerialized] private Sprite cachedRuntimeBattleSprite;
+
     public Sprite LoadBattleBackgroundSprite()
     {
         if (!string.IsNullOrEmpty(BattleBackgroundResourcePath))
         {
             Sprite loaded = Resources.Load<Sprite>(BattleBackgroundResourcePath);
             if (loaded != null) return loaded;
+
+            if (cachedRuntimeBattleSprite != null) return cachedRuntimeBattleSprite;
+            Texture2D tex = Resources.Load<Texture2D>(BattleBackgroundResourcePath);
+            if (tex != null)
+            {
+                tex.filterMode = FilterMode.Point;
+                cachedRuntimeBattleSprite = Sprite.Create(
+                    tex,
+                    new Rect(0f, 0f, tex.width, tex.height),
+                    new Vector2(0.5f, 0.5f),
+                    100f);
+                return cachedRuntimeBattleSprite;
+            }
         }
         return BattleBackgroundSprite;
     }

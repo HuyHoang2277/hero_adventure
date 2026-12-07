@@ -912,10 +912,176 @@ public class GameGrid : MonoBehaviour
         yield return new WaitForSeconds(0.35f);
     }
 
-    public int ApplyBossLockHazard(int count, int turns)
+    public struct BossBoulderResult
+    {
+        public Vector2Int CenterCell;
+        public Vector3 CenterWorldPos;
+        public int DestroyedCount;
+        public int DamageCount;
+        public int CritCount;
+        public int ShieldCount;
+        public int DodgeCount;
+        public int HealthCount;
+        public int ManaCount;
+    }
+
+    public bool TrySelectBestBossBoulderCenter(out Vector2Int centerCell, out Vector3 centerWorldPos)
+    {
+        centerCell = new Vector2Int(gridSize / 2, gridSize / 2);
+        centerWorldPos = transform.position;
+        if (gridGems == null || gridSize < 3) return false;
+
+        float bestScore = float.MinValue;
+        bool found = false;
+
+        for (int cx = 1; cx < gridSize - 1; cx++)
+        {
+            for (int cy = 1; cy < gridSize - 1; cy++)
+            {
+                float score = UnityEngine.Random.Range(0f, 1.8f);
+                int valid = 0;
+
+                for (int dx = -1; dx <= 1; dx++)
+                {
+                    for (int dy = -1; dy <= 1; dy++)
+                    {
+                        Gem g = gridGems[cx + dx, cy + dy];
+                        if (g == null) continue;
+                        valid++;
+                        GemData gd = g.GetGemData();
+                        if (gd == null) continue;
+                        switch (gd.gemType)
+                        {
+                            case GemType.Damage: score += 1.25f; break;
+                            case GemType.Shield: score += 1.15f; break;
+                            case GemType.Health: score += 1.10f; break;
+                            case GemType.Mana: score += 0.90f; break;
+                            default: score += 0.80f; break;
+                        }
+                    }
+                }
+
+                if (valid > 0 && score > bestScore)
+                {
+                    bestScore = score;
+                    centerCell = new Vector2Int(cx, cy);
+                    centerWorldPos = GetWorldPosition(cx, cy);
+                    found = true;
+                }
+            }
+        }
+
+        return found;
+    }
+
+    public IEnumerator ExecuteBossBoulderSmashRoutine(Vector2Int centerCell, System.Action<BossBoulderResult> onResult)
+    {
+        BossBoulderResult result = new BossBoulderResult
+        {
+            CenterCell = centerCell,
+            CenterWorldPos = GetWorldPosition(centerCell.x, centerCell.y)
+        };
+
+        if (gridGems == null || gridSize < 3)
+        {
+            onResult?.Invoke(result);
+            yield break;
+        }
+
+        int cx = Mathf.Clamp(centerCell.x, 1, gridSize - 2);
+        int cy = Mathf.Clamp(centerCell.y, 1, gridSize - 2);
+        result.CenterCell = new Vector2Int(cx, cy);
+        result.CenterWorldPos = GetWorldPosition(cx, cy);
+
+        HashSet<Gem> smashedGems = new HashSet<Gem>();
+        for (int dx = -1; dx <= 1; dx++)
+        {
+            for (int dy = -1; dy <= 1; dy++)
+            {
+                int tx = cx + dx;
+                int ty = cy + dy;
+                if (tx < 0 || tx >= gridSize || ty < 0 || ty >= gridSize) continue;
+
+                Gem gem = gridGems[tx, ty];
+                if (gem == null) continue;
+
+                smashedGems.Add(gem);
+                result.DestroyedCount++;
+
+                GemData gd = gem.GetGemData();
+                if (gd != null)
+                {
+                    switch (gd.gemType)
+                    {
+                        case GemType.Damage: result.DamageCount++; break;
+                        case GemType.CritRate: result.CritCount++; break;
+                        case GemType.Shield: result.ShieldCount++; break;
+                        case GemType.Dodge: result.DodgeCount++; break;
+                        case GemType.Health: result.HealthCount++; break;
+                        case GemType.Mana: result.ManaCount++; break;
+                    }
+                    CombatVFXManager.Instance?.PlayGemBurst(gem.transform.position, gd.lineColor, 7);
+                }
+
+                gem.SetLocked(0);
+                gridGems[tx, ty] = null;
+                gem.transform.DOKill();
+                Gem captured = gem;
+                captured.transform.DOPunchScale(Vector3.one * 0.32f, 0.10f, 8, 0.8f).OnComplete(() =>
+                {
+                    captured.transform.DOScale(Vector3.zero, 0.14f).SetEase(Ease.InBack).OnComplete(() =>
+                    {
+                        gemSpawner.DespawnGem(captured);
+                    });
+                });
+            }
+        }
+
+        if (smashedGems.Count > 0)
+        {
+            UnlockAdjacentBossLocks(smashedGems, new HashSet<Gem>());
+        }
+
+        yield return new WaitForSeconds(0.26f);
+
+        yield return StartCoroutine(DropAndFillRoutine());
+        yield return new WaitForSeconds(0.32f);
+
+        // Dọn gọn các cụm tình cờ khớp sẵn sau khi ngọc mới rơi để không tự kích cascade lượt quái
+        int cleanupPasses = 0;
+        while (cleanupPasses < 8 && FindAllMatches().Count > 0)
+        {
+            cleanupPasses++;
+            List<List<Gem>> leftoverMatches = FindAllMatches();
+            foreach (var group in leftoverMatches)
+            {
+                foreach (var gem in group)
+                {
+                    if (gem != null)
+                    {
+                        gridGems[gem.gridPosition.x, gem.gridPosition.y] = null;
+                        gemSpawner.DespawnGem(gem);
+                    }
+                }
+            }
+            yield return StartCoroutine(DropAndFillRoutine());
+            yield return new WaitForSeconds(0.18f);
+        }
+
+        if (!HasValidMoves())
+        {
+            ClearAllLocks();
+            yield return StartCoroutine(ShuffleRoutine());
+        }
+
+        onResult?.Invoke(result);
+    }
+
+    public int ApplyBossLockHazard(int count, int turns, Color? accentColor = null)
     {
         if (gridGems == null || count <= 0 || turns <= 0) return 0;
 
+        Color lockTint = accentColor ?? new Color(0.76f, 0.34f, 1.00f, 1f);
         List<Gem> candidates = new List<Gem>(gridSize * gridSize);
         for (int x = 0; x < gridSize; x++)
         {
@@ -933,7 +1099,7 @@ public class GameGrid : MonoBehaviour
             Gem pick = candidates[idx];
             candidates.RemoveAt(idx);
 
-            pick.SetLocked(turns);
+            pick.SetLocked(turns, lockTint);
             if (!HasValidMoves())
             {
                 // Tuyệt đối không khóa nếu khiến bàn cờ mất hết nước đi hợp lệ
@@ -943,7 +1109,7 @@ public class GameGrid : MonoBehaviour
 
             lockedApplied++;
             pick.transform.DOPunchScale(Vector3.one * 0.22f, 0.25f);
-            CombatVFXManager.Instance?.PlaySupportSparkle(pick.transform.position, new Color(0.98f, 0.56f, 0.14f, 1f));
+            CombatVFXManager.Instance?.PlaySupportSparkle(pick.transform.position, lockTint);
         }
 
         return lockedApplied;
@@ -993,8 +1159,8 @@ public class GameGrid : MonoBehaviour
                 Gem ng = gridGems[np.x, np.y];
                 if (ng != null && ng.IsLocked)
                 {
-                    ng.SetLocked(0);
-                    CombatVFXManager.Instance?.PlaySupportSparkle(ng.transform.position, new Color(0.45f, 0.90f, 1f, 1f));
+                    ng.SetLocked(0, null, playUnlockFx: true);
+                    CombatVFXManager.Instance?.PlaySupportSparkle(ng.transform.position, new Color(0.76f, 0.45f, 1f, 1f));
                 }
             }
         }
@@ -1002,14 +1168,14 @@ public class GameGrid : MonoBehaviour
         foreach (Gem g in allMatched)
         {
             if (g == null) continue;
-            if (g.IsLocked) g.SetLocked(0);
+            if (g.IsLocked) g.SetLocked(0, null, playUnlockFx: true);
             TryUnlockNeighbor(g.gridPosition);
         }
 
         foreach (Gem g in extraBlasted)
         {
             if (g == null) continue;
-            if (g.IsLocked) g.SetLocked(0);
+            if (g.IsLocked) g.SetLocked(0, null, playUnlockFx: true);
             TryUnlockNeighbor(g.gridPosition);
         }
     }

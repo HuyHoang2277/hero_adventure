@@ -120,7 +120,7 @@ public static class CampaignContentGeneratorTool
             name: "FRONTIER FOREST",
             storyHook: "The King's decree calls heroes forth. Break the frontier siege and fell the Stone Golem.",
             mapResPath: "StoryMaps/Map_Ch1_Forest",
-            battleBgResPath: "",
+            battleBgResPath: "BattleBGs/BattleBG_Ch1_Forest",
             mapTint: Color.white,
             battleTint: Color.white,
             cloudColor: new Color(0.92f, 0.88f, 0.78f, 0.96f),

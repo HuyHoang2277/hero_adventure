@@ -691,8 +691,27 @@ public static class CombatSimulator
                             skillDmgMult = Math.Max(cfg.BossSkillDamageMultiplier + 0.25f, 2.00f);
                             break;
                         default:
-                            skillCaster.AddShield(skillCaster.MaxHp * cfg.BossSkillShieldPercent);
+                        {
+                            // Boss 1 Stone Golem: Ném đá vỡ 3x3 (9 ngọc ngẫu nhiên) và hấp thụ theo đúng công thức runtime
+                            int dmgCritCount = 0, shdDdgCount = 0, hpCount = 0, manaCount = 0;
+                            for (int g = 0; g < 9; g++)
+                            {
+                                int roll = rng.Next(6);
+                                if (roll == 0 || roll == 4) dmgCritCount++;
+                                else if (roll == 2 || roll == 5) shdDdgCount++;
+                                else if (roll == 1) hpCount++;
+                                else if (roll == 3) manaCount++;
+                            }
+                            float shdRatio = 0.08f + Math.Min(0.18f, shdDdgCount * 0.03f);
+                            skillCaster.AddShield(skillCaster.MaxHp * shdRatio);
+                            float hpRatio = Math.Min(0.12f, hpCount * 0.03f);
+                            if (hpRatio > 0f) skillCaster.Heal(skillCaster.MaxHp * hpRatio);
+                            float manaRefund = Math.Min(24f, manaCount * 6f);
+                            if (manaRefund > 0f) skillCaster.Mana = Math.Min(100f, skillCaster.Mana + manaRefund);
+                            float dmgBonus = Math.Min(0.50f, dmgCritCount * 0.11f);
+                            skillDmgMult = Math.Max(1.50f, cfg.BossSkillDamageMultiplier - 0.25f) + dmgBonus;
                             break;
+                        }
                     }
                     float bossDmg = skillCaster.RollAttackDamage(skillDmgMult, rng);
                     target.TakeDamage(bossDmg, rng, skillCaster, skillPierce, cfg.ShieldBreakBonusDamageRatio, cfg.ShieldBreakWeakenRatio);

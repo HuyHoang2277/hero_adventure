@@ -32,6 +32,12 @@ public class CombatVFXManager : MonoBehaviour
     private Coroutine hitStopCoroutine;
     private float hitStopEndRealtime = 0f;
     private HeroBattleVFXData heroBattleVfxData;
+    private Sprite[] cachedBringerSpellFrames;
+    private Sprite cachedBoulderSprite;
+    private Sprite cachedShockwaveRingSprite;
+    private Coroutine cameraShakeCoroutine;
+    private Vector3 cameraRestPosition;
+    private bool hasCameraRestPosition = false;
 
     private HeroBattleVFXData GetHeroBattleVfxData()
     {
@@ -294,6 +300,316 @@ public class CombatVFXManager : MonoBehaviour
         {
             StartCoroutine(PlaySpriteSequenceRoutine(data.fxHurtFrames, worldPos, 14f, 0.95f, 32));
         }
+    }
+
+    public IEnumerator PlayBoulderThrowRoutine(Vector3 fromPos, Vector3 toBoardPos, float flightDuration = 0.44f)
+    {
+        if (!isActiveAndEnabled) yield break;
+
+        GameObject boulderObj = new GameObject("BossBoulderProjectile");
+        Vector3 startPos = fromPos + new Vector3(-0.15f, 0.45f, 0f);
+        boulderObj.transform.position = startPos;
+        boulderObj.transform.localScale = Vector3.one * 0.82f;
+
+        SpriteRenderer sr = boulderObj.AddComponent<SpriteRenderer>();
+        sr.sprite = GetOrCreateBoulderSprite();
+        sr.sortingLayerName = "Gem";
+        sr.sortingOrder = 25;
+
+        float dur = Mathf.Max(0.18f, flightDuration);
+        float elapsed = 0f;
+        while (elapsed < dur)
+        {
+            elapsed += Time.deltaTime;
+            float t = Mathf.Clamp01(elapsed / dur);
+            Vector3 pos = Vector3.Lerp(startPos, toBoardPos, t);
+            float arcHeight = Mathf.Sin(t * Mathf.PI) * 1.45f;
+            pos.y += arcHeight;
+            boulderObj.transform.position = pos;
+            boulderObj.transform.Rotate(0f, 0f, 680f * Time.deltaTime);
+            float scl = Mathf.Lerp(0.82f, 1.32f, t * t);
+            boulderObj.transform.localScale = new Vector3(scl, scl, 1f);
+            yield return null;
+        }
+
+        Destroy(boulderObj);
+
+        PlayBoulderImpactBurst(toBoardPos);
+        StartCoroutine(PlayShockwaveRingRoutine(toBoardPos, new Color(0.95f, 0.66f, 0.28f, 0.95f), 0.35f, 2.25f, 0.28f, "Gem", 22));
+        TriggerCameraShake(0.24f, 0.14f);
+        TriggerHitStop(0.052f);
+        TriggerHaptic(55);
+    }
+
+    public void PlayBoulderImpactBurst(Vector3 worldPos)
+    {
+        if (burstParticles == null) InitializeParticleSystem();
+        if (burstParticles == null) return;
+
+        Color rockDark = new Color(0.42f, 0.36f, 0.30f, 1f);
+        Color rockLight = new Color(0.76f, 0.68f, 0.56f, 1f);
+        Color ember = new Color(1.00f, 0.58f, 0.20f, 1f);
+
+        for (int i = 0; i < 28; i++)
+        {
+            float angle = (Mathf.PI * 2f * i) / 28f + Random.Range(-0.18f, 0.18f);
+            float speed = Random.Range(2.2f, 5.2f);
+            Vector3 velocity = new Vector3(Mathf.Cos(angle) * speed, Mathf.Sin(angle) * speed + 0.65f, 0f);
+            Color col = (i % 4 == 0) ? ember : ((i % 2 == 0) ? rockLight : rockDark);
+
+            var emitParams = new ParticleSystem.EmitParams
+            {
+                position = worldPos + new Vector3(Random.Range(-0.22f, 0.22f), Random.Range(-0.22f, 0.22f), 0f),
+                velocity = velocity,
+                startColor = col,
+                startSize = Random.Range(0.11f, 0.24f),
+                startLifetime = Random.Range(0.32f, 0.58f)
+            };
+            burstParticles.Emit(emitParams, 1);
+        }
+    }
+
+    public void PlayBringerSpellEffect(Vector3 targetFloorPos, float scale = 1.48f, float fps = 16f)
+    {
+        if (!isActiveAndEnabled) return;
+        Sprite[] frames = GetOrLoadBringerSpellFrames();
+        if (frames == null || frames.Length == 0)
+        {
+            PlaySkillBurst(targetFloorPos + Vector3.up * 0.4f, new Color(0.74f, 0.32f, 1.00f, 1f));
+            return;
+        }
+        StartCoroutine(PlayBringerSpellRoutine(frames, targetFloorPos, fps, scale));
+    }
+
+    private IEnumerator PlayBringerSpellRoutine(Sprite[] frames, Vector3 targetFloorPos, float fps, float scale)
+    {
+        GameObject obj = new GameObject("BringerSpellVFX");
+        obj.transform.position = targetFloorPos;
+        obj.transform.localScale = new Vector3(scale, scale, 1f);
+
+        SpriteRenderer sr = obj.AddComponent<SpriteRenderer>();
+        sr.sortingLayerName = "Character";
+        sr.sortingOrder = 34;
+
+        float frameDuration = 1f / Mathf.Max(1f, fps);
+        for (int i = 0; i < frames.Length; i++)
+        {
+            sr.sprite = frames[i];
+            if (i == 6)
+            {
+                StartCoroutine(PlayShockwaveRingRoutine(
+                    targetFloorPos + new Vector3(0f, 0.05f, 0f),
+                    new Color(0.78f, 0.34f, 1.00f, 0.90f),
+                    0.25f,
+                    1.35f,
+                    0.26f,
+                    "Character",
+                    30));
+                TriggerCameraShake(0.20f, 0.11f);
+            }
+            yield return new WaitForSeconds(frameDuration);
+        }
+
+        Destroy(obj);
+    }
+
+    private Sprite[] GetOrLoadBringerSpellFrames()
+    {
+        if (cachedBringerSpellFrames != null && cachedBringerSpellFrames.Length > 0)
+        {
+            return cachedBringerSpellFrames;
+        }
+
+        Sprite[] preSliced = Resources.LoadAll<Sprite>("VFX/BringerOfDeath_Spell");
+        if (preSliced != null && preSliced.Length >= 16)
+        {
+            System.Array.Sort(preSliced, (a, b) => a.rect.x.CompareTo(b.rect.x));
+            cachedBringerSpellFrames = preSliced;
+            return cachedBringerSpellFrames;
+        }
+
+        Texture2D tex = Resources.Load<Texture2D>("VFX/BringerOfDeath_Spell");
+        if (tex == null) return null;
+
+        tex.filterMode = FilterMode.Point;
+        const int frameCount = 16;
+        int frameW = tex.width / frameCount;
+        int frameH = tex.height;
+        if (frameW <= 0 || frameH <= 0) return null;
+
+        Sprite[] sliced = new Sprite[frameCount];
+        for (int i = 0; i < frameCount; i++)
+        {
+            sliced[i] = Sprite.Create(
+                tex,
+                new Rect(i * frameW, 0f, frameW, frameH),
+                new Vector2(0.5f, 0.0f),
+                32f);
+            sliced[i].name = $"BringerSpell_Runtime_{i}";
+        }
+        cachedBringerSpellFrames = sliced;
+        return cachedBringerSpellFrames;
+    }
+
+    public void TriggerCameraShake(float duration = 0.22f, float magnitude = 0.12f)
+    {
+        if (!isActiveAndEnabled) return;
+        Camera cam = Camera.main;
+        if (cam == null) return;
+
+        if (!hasCameraRestPosition)
+        {
+            cameraRestPosition = cam.transform.position;
+            hasCameraRestPosition = true;
+        }
+
+        if (cameraShakeCoroutine != null)
+        {
+            StopCoroutine(cameraShakeCoroutine);
+            cam.transform.position = cameraRestPosition;
+        }
+        cameraShakeCoroutine = StartCoroutine(CameraShakeRoutine(cam, duration, magnitude));
+    }
+
+    private IEnumerator CameraShakeRoutine(Camera cam, float duration, float magnitude)
+    {
+        float elapsed = 0f;
+        while (elapsed < duration && cam != null)
+        {
+            elapsed += Time.unscaledDeltaTime;
+            float decay = 1f - Mathf.Clamp01(elapsed / Mathf.Max(0.05f, duration));
+            float ox = Random.Range(-1f, 1f) * magnitude * decay;
+            float oy = Random.Range(-1f, 1f) * magnitude * decay;
+            cam.transform.position = cameraRestPosition + new Vector3(ox, oy, 0f);
+            yield return null;
+        }
+
+        if (cam != null)
+        {
+            cam.transform.position = cameraRestPosition;
+        }
+        cameraShakeCoroutine = null;
+    }
+
+    private IEnumerator PlayShockwaveRingRoutine(
+        Vector3 worldPos,
+        Color tint,
+        float startScale,
+        float endScale,
+        float duration,
+        string sortingLayer,
+        int sortingOrder)
+    {
+        GameObject ringObj = new GameObject("ImpactShockwaveRing");
+        ringObj.transform.position = worldPos;
+        ringObj.transform.localScale = Vector3.one * startScale;
+
+        SpriteRenderer sr = ringObj.AddComponent<SpriteRenderer>();
+        sr.sprite = GetOrCreateShockwaveRingSprite();
+        sr.sortingLayerName = sortingLayer;
+        sr.sortingOrder = sortingOrder;
+        sr.color = tint;
+
+        float dur = Mathf.Max(0.08f, duration);
+        float elapsed = 0f;
+        while (elapsed < dur)
+        {
+            elapsed += Time.deltaTime;
+            float t = Mathf.Clamp01(elapsed / dur);
+            float easeOut = 1f - (1f - t) * (1f - t);
+            float s = Mathf.Lerp(startScale, endScale, easeOut);
+            ringObj.transform.localScale = new Vector3(s, s, 1f);
+            Color c = tint;
+            c.a = tint.a * (1f - t);
+            sr.color = c;
+            yield return null;
+        }
+
+        Destroy(ringObj);
+    }
+
+    private Sprite GetOrCreateBoulderSprite()
+    {
+        if (cachedBoulderSprite != null) return cachedBoulderSprite;
+
+        const int s = 32;
+        Texture2D tex = new Texture2D(s, s, TextureFormat.RGBA32, false)
+        {
+            filterMode = FilterMode.Point,
+            wrapMode = TextureWrapMode.Clamp
+        };
+
+        Color clear = new Color(0f, 0f, 0f, 0f);
+        Color outline = new Color(0.14f, 0.11f, 0.09f, 1f);
+        Color darkStone = new Color(0.36f, 0.31f, 0.27f, 1f);
+        Color midStone = new Color(0.56f, 0.50f, 0.43f, 1f);
+        Color lightStone = new Color(0.76f, 0.70f, 0.60f, 1f);
+        Color magmaCrack = new Color(0.98f, 0.56f, 0.16f, 1f);
+
+        float cx = 15.5f;
+        float cy = 15.5f;
+        for (int y = 0; y < s; y++)
+        {
+            for (int x = 0; x < s; x++)
+            {
+                float dx = x - cx;
+                float dy = y - cy;
+                float angle = Mathf.Atan2(dy, dx);
+                float jag = 1.6f * Mathf.Sin(angle * 5f + 0.4f) + 0.9f * Mathf.Cos(angle * 7f);
+                float radius = 12.2f + jag;
+                float dist = Mathf.Sqrt(dx * dx + dy * dy);
+
+                if (dist > radius)
+                {
+                    tex.SetPixel(x, y, clear);
+                }
+                else if (dist > radius - 1.5f)
+                {
+                    tex.SetPixel(x, y, outline);
+                }
+                else
+                {
+                    bool crack = (Mathf.Abs(x - y) <= 1 && dist < 8.5f) || (Mathf.Abs((x - 16) + (y - 16) * 2) <= 1 && x > 14 && dist < 9.5f);
+                    if (crack) tex.SetPixel(x, y, magmaCrack);
+                    else if (dx + dy > 5f) tex.SetPixel(x, y, lightStone);
+                    else if (dx + dy < -5f) tex.SetPixel(x, y, darkStone);
+                    else tex.SetPixel(x, y, midStone);
+                }
+            }
+        }
+        tex.Apply();
+
+        cachedBoulderSprite = Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 32f);
+        cachedBoulderSprite.name = "ProceduralBossBoulder";
+        return cachedBoulderSprite;
+    }
+
+    private Sprite GetOrCreateShockwaveRingSprite()
+    {
+        if (cachedShockwaveRingSprite != null) return cachedShockwaveRingSprite;
+
+        const int s = 64;
+        Texture2D tex = new Texture2D(s, s, TextureFormat.RGBA32, false)
+        {
+            filterMode = FilterMode.Bilinear,
+            wrapMode = TextureWrapMode.Clamp
+        };
+
+        float c = (s - 1) * 0.5f;
+        for (int y = 0; y < s; y++)
+        {
+            for (int x = 0; x < s; x++)
+            {
+                float r = Mathf.Sqrt((x - c) * (x - c) + (y - c) * (y - c)) / c;
+                float ring = Mathf.Exp(-Mathf.Pow((r - 0.82f) / 0.11f, 2f));
+                tex.SetPixel(x, y, new Color(1f, 1f, 1f, Mathf.Clamp01(ring)));
+            }
+        }
+        tex.Apply();
+
+        cachedShockwaveRingSprite = Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 64f);
+        cachedShockwaveRingSprite.name = "ProceduralShockwaveRing";
+        return cachedShockwaveRingSprite;
     }
 
     private IEnumerator PlayProjectileAndHitRoutine(
