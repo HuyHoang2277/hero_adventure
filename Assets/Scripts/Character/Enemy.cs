@@ -19,10 +19,21 @@ public class Enemy : BaseCharacter
     public int SupportCooldown => currentSupportCooldown;
     public bool IsActingNext => isActingNext;
     public bool IsBoss => isBoss;
+    public BossSkillArchetype BossSkillType => baseStatData != null ? baseStatData.bossSkillType : BossSkillArchetype.StoneLock;
 
     public void SetBossFlag(bool boss)
     {
         isBoss = boss;
+    }
+
+    public void DelaySupportCooldown(int extraTurns)
+    {
+        if (extraTurns <= 0 || IsDead()) return;
+        currentSupportCooldown += extraTurns;
+        if (worldHUD != null)
+        {
+            worldHUD.UpdateIntent(isActingNext, currentSupportCooldown);
+        }
     }
 
     public override void InitStat(CharacterInfoSO statData = null)

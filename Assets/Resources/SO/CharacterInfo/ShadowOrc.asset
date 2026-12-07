@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f5d7c8093ca04a54e8868385ec2de9fb, type: 3}
+  m_Name: ShadowOrc
+  m_EditorClassIdentifier: 
+  displayName: Shadow Gorgon
+  bossSkillType: 0
+  maxHealth: 185
+  baseShield: 22
+  baseBlockRate: 11
+  baseDamage: 22
+  baseCritRate: 14
+  baseCritDamage: 65
+  characterAnim: {fileID: 9100000, guid: e52f2147a5b74e94ca6dd3c144aa51ed, type: 2}
+  defaultCharacterSprite: {fileID: -1321483266, guid: 1531dfafd97e156448ccb777e6ee5fbb, type: 3}
+  portraitSprite: {fileID: -1321483266, guid: 1531dfafd97e156448ccb777e6ee5fbb, type: 3}
+  spriteTint: {r: 1, g: 1, b: 1, a: 1}
+  visualScaleMultiplier: 1
+  needsRuntimeShadow: 1
+  shadowLocalOffset: {x: 0, y: -0.36}
+  shadowLocalScale: {x: 0.76, y: 0.28}

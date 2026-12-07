@@ -228,6 +228,13 @@ public class VictoryUI : MonoBehaviour
         if (isLevel && starPrefab != null && starsContainer != null)
         {
             LevelConfig cfg = GameModeManager.Instance?.CurrentLevelConfig;
+            if (cfg != null && cfg.LevelID >= MetaProgressionSystem.TOTAL_CAMPAIGN_LEVELS)
+            {
+                BattleManager.Instance?.GameplayUIManager?.ShowNotificationBanner(
+                    "CAMPAIGN CLEARED! DEMON KING DEFEATED!",
+                    new Color(0.56f, 0.22f, 0.84f, 0.96f),
+                    2.6f);
+            }
             if (cfg != null && DataManager.Instance != null && DataManager.Instance.GameData != null)
             {
                 previousStars = DataManager.Instance.GameData.GetLevelStar(cfg.LevelID - 1);
@@ -469,7 +476,14 @@ public class VictoryUI : MonoBehaviour
         bool isLevel = GameModeManager.Instance != null && GameModeManager.Instance.CurrentMode == GameModeType.Level;
         if (isLevel && GameModeManager.Instance.CurrentLevelConfig != null)
         {
-            int nextLevelId = GameModeManager.Instance.CurrentLevelConfig.LevelID + 1;
+            int currentId = GameModeManager.Instance.CurrentLevelConfig.LevelID;
+            if (currentId >= MetaProgressionSystem.TOTAL_CAMPAIGN_LEVELS)
+            {
+                GameSceneManager.Instance?.ShowMainMenu();
+                return;
+            }
+
+            int nextLevelId = currentId + 1;
 
             bool success = GameSceneManager.Instance != null &&
                            GameSceneManager.Instance.TryStartLevel(nextLevelId);

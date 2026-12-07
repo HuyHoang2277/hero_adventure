@@ -12,6 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f5d7c8093ca04a54e8868385ec2de9fb, type: 3}
   m_Name: Golem
   m_EditorClassIdentifier: 
+  displayName: Stone Golem
+  bossSkillType: 0
   maxHealth: 270
   baseShield: 30
   baseBlockRate: 10
@@ -20,3 +22,9 @@ MonoBehaviour:
   baseCritDamage: 50
   characterAnim: {fileID: 9100000, guid: 9a3e6ab488746db46918c87cb9c5e1b5, type: 2}
   defaultCharacterSprite: {fileID: -1330424530, guid: ed7623f0002b8cf468a9d0dcd3a68f2a, type: 3}
+  portraitSprite: {fileID: 0}
+  spriteTint: {r: 1, g: 1, b: 1, a: 1}
+  visualScaleMultiplier: 1
+  needsRuntimeShadow: 0
+  shadowLocalOffset: {x: 0, y: -0.37}
+  shadowLocalScale: {x: 0.76, y: 0.24}

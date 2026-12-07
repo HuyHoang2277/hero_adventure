@@ -1,0 +1,42 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 191ac1f89ad343c458585fa43ae97f48, type: 3}
+  m_Name: Chapter1
+  m_EditorClassIdentifier: 
+  ChapterID: 1
+  ThemeType: 0
+  ChapterName: FRONTIER FOREST
+  StoryHook: The King's decree calls heroes forth. Break the frontier siege and fell
+    the Stone Golem.
+  MapBackgroundResourcePath: StoryMaps/Map_Ch1_Forest
+  MapBackgroundSprite: {fileID: 0}
+  MapBackgroundTint: {r: 1, g: 1, b: 1, a: 1}
+  CloudSeamColor: {r: 0.92, g: 0.88, b: 0.78, a: 0.96}
+  CloudSeamSpriteOverride: {fileID: 0}
+  NodeNormalizedPositions:
+  - {x: 0.46, y: 0.12}
+  - {x: 0.56, y: 0.25}
+  - {x: 0.43, y: 0.36}
+  - {x: 0.57, y: 0.49}
+  - {x: 0.5, y: 0.67}
+  BattleBackgroundResourcePath: 
+  BattleBackgroundSprite: {fileID: 0}
+  BattleBackgroundTint: {r: 1, g: 1, b: 1, a: 1}
+  AccentColor: {r: 0.32, g: 0.84, b: 0.46, a: 1}
+  BattleMusicOverride: {fileID: 0}
+  BossMusicOverride: {fileID: 0}
+  Levels:
+  - {fileID: 11400000, guid: 9303795330c17244984ac2691f8c48b5, type: 2}
+  - {fileID: 11400000, guid: 8ad130cbb56ea88478ea8900991e03e5, type: 2}
+  - {fileID: 11400000, guid: 7934fc5f7fc0c1543b957d60298680a2, type: 2}
+  - {fileID: 11400000, guid: 5569beab110672b418d626b2240a42a8, type: 2}
+  - {fileID: 11400000, guid: 442a174f86ba26b40b7a24640a880008, type: 2}

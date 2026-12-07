@@ -25,7 +25,11 @@ public class GameSceneManager : Singleton<GameSceneManager>
     [Header("Select Level Buttons")]
     [SerializeField] private Button backButton;
     [SerializeField] private LevelUI[] levelNodeUIs;
-    [SerializeField] private LevelConfig[] levelConfigs; 
+    [SerializeField] private LevelConfig[] levelConfigs;
+    [SerializeField] private ChapterConfigSO[] chapterConfigs;
+
+    private StoryMapScrollController storyMapController;
+    private LevelConfig[] runtimeAllLevelConfigs; 
     
     [Header("Managers")]
     [SerializeField] private NavigationManager navigationManager;
@@ -62,6 +66,7 @@ public class GameSceneManager : Singleton<GameSceneManager>
 
     public void Start()
     {
+        EnsureCampaignDataLoaded();
         PolishTopBarLayout();
         ShowMainMenu();
         AudioManager.Instance?.PlayMusicInMenu();
@@ -92,11 +97,77 @@ public class GameSceneManager : Singleton<GameSceneManager>
     {
         Time.timeScale = 1f;
         BattleManager.Instance?.CleanupBattle();
+        storyMapController?.ReleaseMapTextures();
         AudioManager.Instance?.PlayMusicInMenu();
         UpdateTopBar();
         if (mainMenuPanel) mainMenuPanel.SetActive(true);
         if (selectLevelPanel) selectLevelPanel.SetActive(false);
         if (gameplayPanel) gameplayPanel.SetActive(false);
+    }
+
+    private void EnsureCampaignDataLoaded()
+    {
+        if (chapterConfigs == null || chapterConfigs.Length == 0)
+        {
+            ChapterConfigSO[] loaded = Resources.LoadAll<ChapterConfigSO>("SO/ChapterInfo");
+            if (loaded != null && loaded.Length > 0)
+            {
+                System.Array.Sort(loaded, (a, b) => a.ChapterID.CompareTo(b.ChapterID));
+                chapterConfigs = loaded;
+            }
+        }
+
+        List<LevelConfig> merged = new List<LevelConfig>();
+        if (chapterConfigs != null && chapterConfigs.Length > 0)
+        {
+            for (int c = 0; c < chapterConfigs.Length; c++)
+            {
+                ChapterConfigSO ch = chapterConfigs[c];
+                if (ch == null || ch.Levels == null) continue;
+                for (int j = 0; j < ch.Levels.Length; j++)
+                {
+                    if (ch.Levels[j] != null) merged.Add(ch.Levels[j]);
+                }
+            }
+        }
+
+        if (merged.Count == 0)
+        {
+            LevelConfig[] loadedLevels = Resources.LoadAll<LevelConfig>("SO/LevelInfo");
+            if (loadedLevels != null && loadedLevels.Length > 0)
+            {
+                merged.AddRange(loadedLevels);
+            }
+            else if (levelConfigs != null && levelConfigs.Length > 0)
+            {
+                merged.AddRange(levelConfigs);
+            }
+        }
+
+        merged.Sort((a, b) => a.LevelID.CompareTo(b.LevelID));
+        runtimeAllLevelConfigs = merged.ToArray();
+    }
+
+    private LevelConfig[] GetEffectiveLevelConfigs()
+    {
+        if (runtimeAllLevelConfigs == null || runtimeAllLevelConfigs.Length == 0)
+        {
+            EnsureCampaignDataLoaded();
+        }
+        return (runtimeAllLevelConfigs != null && runtimeAllLevelConfigs.Length > 0) ? runtimeAllLevelConfigs : levelConfigs;
+    }
+
+    private ChapterConfigSO FindChapterForLevel(LevelConfig lv)
+    {
+        if (lv == null || chapterConfigs == null) return null;
+        for (int i = 0; i < chapterConfigs.Length; i++)
+        {
+            if (chapterConfigs[i] != null && chapterConfigs[i].ChapterID == lv.ChapterID)
+            {
+                return chapterConfigs[i];
+            }
+        }
+        return chapterConfigs.Length > 0 ? chapterConfigs[0] : null;
     }
 
     private void UpdateTopBar()
@@ -334,11 +405,32 @@ public class GameSceneManager : Singleton<GameSceneManager>
 
     private void OnAdventureClicked()
     {
+        EnsureCampaignDataLoaded();
         if (mainMenuPanel) mainMenuPanel.SetActive(false);
         if (selectLevelPanel) selectLevelPanel.SetActive(true);
         if (gameplayPanel) gameplayPanel.SetActive(false);
-        
-        UpdateLevelNodes();
+
+        if (chapterConfigs != null && chapterConfigs.Length > 0 && selectLevelPanel != null)
+        {
+            if (storyMapController == null)
+            {
+                storyMapController = selectLevelPanel.GetComponent<StoryMapScrollController>();
+                if (storyMapController == null) storyMapController = selectLevelPanel.AddComponent<StoryMapScrollController>();
+            }
+            storyMapController.Initialize(
+                selectLevelPanel.transform,
+                chapterConfigs,
+                GetEffectiveLevelConfigs(),
+                levelNodeUIs,
+                lockedLevelSprite,
+                unlockedLevelSprite,
+                lockedBossLevelSprite,
+                unlockedBossLevelSprite);
+        }
+        else
+        {
+            UpdateLevelNodes();
+        }
     }
 
     private void UpdateLevelNodes()
@@ -391,13 +483,16 @@ public class GameSceneManager : Singleton<GameSceneManager>
 
     public void OnLevelNodeClicked(int levelIndex)
     {
+        LevelConfig[] activeLevels = GetEffectiveLevelConfigs();
         if (GameModeManager.Instance != null)
         {
             GameModeManager.Instance.SetGameMode(GameModeType.Level);
             
-            if (levelConfigs != null && levelIndex >= 0 && levelIndex < levelConfigs.Length)
+            if (activeLevels != null && levelIndex >= 0 && levelIndex < activeLevels.Length)
             {
-                GameModeManager.Instance.SetLevelConfig(levelConfigs[levelIndex]);
+                LevelConfig chosen = activeLevels[levelIndex];
+                GameModeManager.Instance.SetLevelConfig(chosen);
+                GameModeManager.Instance.SetChapterConfig(FindChapterForLevel(chosen));
             }
             else
             {
@@ -405,6 +500,7 @@ public class GameSceneManager : Singleton<GameSceneManager>
             }
         }
 
+        storyMapController?.ReleaseMapTextures();
         if (selectLevelPanel) selectLevelPanel.SetActive(false);
         if (gameplayPanel) gameplayPanel.SetActive(true);
 
@@ -416,11 +512,12 @@ public class GameSceneManager : Singleton<GameSceneManager>
 
     public bool TryStartLevel(int levelId)
     {
-        if (levelConfigs == null) return false;
+        LevelConfig[] activeLevels = GetEffectiveLevelConfigs();
+        if (activeLevels == null) return false;
 
-        for (int i = 0; i < levelConfigs.Length; i++)
+        for (int i = 0; i < activeLevels.Length; i++)
         {
-            if (levelConfigs[i] != null && levelConfigs[i].LevelID == levelId)
+            if (activeLevels[i] != null && activeLevels[i].LevelID == levelId)
             {
                 OnLevelNodeClicked(i);
                 return true;

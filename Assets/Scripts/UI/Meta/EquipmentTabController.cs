@@ -773,13 +773,13 @@ public class EquipmentTabController : MonoBehaviour
             int[] counts = MetaProgressionSystem.CountEquippedSetPieces(data);
             List<string> lines = new List<string>();
             if (counts[0] >= 2)
-                lines.Add($"• <b>Iron Knight ({counts[0]}/6)</b>: " + (counts[0] >= 6 ? "+15 HP, +2.5 DMG, +12 Start SHD" : (counts[0] >= 4 ? "+15 HP, +2.5 DMG" : "+15 HP")));
+                lines.Add($"• <b>Iron Knight ({counts[0]}/6)</b>: " + (counts[0] >= 6 ? "+15 HP, +2.5 DMG, +12 Start SHD, -12% Shield Decay" : (counts[0] >= 4 ? "+15 HP, +2.5 DMG" : "+15 HP")));
             if (counts[1] >= 2)
-                lines.Add($"• <b>Frost Vanguard ({counts[1]}/6)</b>: " + (counts[1] >= 6 ? "+25 HP, +5 SHD, +4 DMG, +3% Crit, +10 MP, +5% Gem" : (counts[1] >= 4 ? "+25 HP, +5 SHD, +4 DMG, +3% Crit" : "+25 HP, +5 SHD")));
+                lines.Add($"• <b>Frost Vanguard ({counts[1]}/6)</b>: " + (counts[1] >= 6 ? "+25 HP, +5 SHD, +4 DMG, +3% Crit, +10 MP, +5% Gem, M4+ Delay Support +1T" : (counts[1] >= 4 ? "+25 HP, +5 SHD, +4 DMG, +3% Crit" : "+25 HP, +5 SHD")));
             if (counts[2] >= 2)
-                lines.Add($"• <b>Royal Paladin ({counts[2]}/6)</b>: " + (counts[2] >= 6 ? "+40 HP, +8 SHD, +6 DMG, +5% Crit, +15 MP, +8% Gem" : (counts[2] >= 4 ? "+40 HP, +8 SHD, +6 DMG, +5% Crit" : "+40 HP, +8 SHD")));
+                lines.Add($"• <b>Royal Paladin ({counts[2]}/6)</b>: " + (counts[2] >= 6 ? "+40 HP, +8 SHD, +6 DMG, +5% Crit, +15 MP, +8% Gem, +15% Mana Gain" : (counts[2] >= 4 ? "+40 HP, +8 SHD, +6 DMG, +5% Crit" : "+40 HP, +8 SHD")));
             if (counts[3] >= 2)
-                lines.Add($"• <b>Crimson Dragon ({counts[3]}/6)</b>: " + (counts[3] >= 6 ? "+60 HP, +6 DMG, +8% Crit, +12% Gem, +25 MP, +8 M4 Heal" : (counts[3] >= 4 ? "+60 HP, +6 DMG, +8% Crit, +12% Gem" : "+60 HP, +6 DMG")));
+                lines.Add($"• <b>Crimson Dragon ({counts[3]}/6)</b>: " + (counts[3] >= 6 ? "+52 HP, +5.5 DMG, +7% Crit, +10% Gem, +25 MP, +8 M4 Heal, +Blast & +15% Cleave" : (counts[3] >= 4 ? "+52 HP, +5.5 DMG, +7% Crit, +10% Gem" : "+52 HP, +5.5 DMG")));
 
             heroStatsSetDetailsText.text = lines.Count > 0
                 ? string.Join("\n", lines)
@@ -1232,13 +1232,21 @@ public class EquipmentTabController : MonoBehaviour
                 isEquipped ? "btn_crimson" : "btn_green",
                 isEquipped ? MetaUIHelper.BtnCrimsonAction : MetaUIHelper.BtnConfirmGreen);
 
-            // UPGRADE
+            // UPGRADE (có khóa trần theo Chapter hiện tại)
             upgradeGearBtn.gameObject.SetActive(true);
+            int chapterCap = MetaProgressionSystem.GetMaxAllowedEquipmentLevel(data);
             if (isMax)
             {
                 upgradeGearLabel.text = "MAX";
                 MetaUIHelper.SetButtonSkin(upgradeGearBg, "btn_disabled", MetaUIHelper.BtnDisabled);
                 upgradeGearBtn.interactable = false;
+            }
+            else if (sel.level >= chapterCap)
+            {
+                int nextCh = MetaProgressionSystem.GetRequiredChapterForEquipmentLevel(sel.level + 1);
+                upgradeGearLabel.text = $"CAP CH.{nextCh}";
+                MetaUIHelper.SetButtonSkin(upgradeGearBg, "btn_disabled", MetaUIHelper.BtnDisabled);
+                upgradeGearBtn.interactable = true; // giữ bật để bấm hiện toast giải thích điều kiện mở trần
             }
             else
             {

@@ -74,6 +74,11 @@ public struct EquipmentDefinition
     public float StartBattleShield;
     public float Match4BonusHeal;
     public float StartBattleMana;
+    public float ShieldDecayReduction;
+    public int Match4DelaySupportTurns;
+    public float ManaGainBonusPercent;
+    public float ExtraBlastBonusFactor;
+    public float OverkillCleaveBonusRatio;
 }
 
 public struct RewardMilestoneDefinition
@@ -121,6 +126,11 @@ public struct PlayerMetaBonuses
     public float StartBattleShield;
     public float Match4BonusHeal;
     public float StartBattleMana;
+    public float ShieldDecayReduction;
+    public int Match4DelaySupportTurns;
+    public float ManaGainBonusPercent;
+    public float ExtraBlastBonusFactor;
+    public float OverkillCleaveBonusRatio;
 }
 
 public struct PlayerTotalStatsPreview
@@ -148,6 +158,9 @@ public static class MetaProgressionSystem
     public const int MAX_TALENT_LEVEL = 10;
     public const int MAX_EQUIPMENT_LEVEL = 5;
     public const int DIAMOND_CHEST_PITY_MAX = 10;
+    public const bool ENABLE_CHAPTER_UPGRADE_CAP = true;
+    public const int TOTAL_CAMPAIGN_LEVELS = 20;
+    public const int TOTAL_CAMPAIGN_STARS = 60;
 
     public const float FUSE_COMMON_TO_RARE_CHANCE = 0.70f;
     public const float FUSE_RARE_TO_EPIC_CHANCE = 0.55f;
@@ -216,26 +229,32 @@ public static class MetaProgressionSystem
         new EquipmentDefinition { Id = 17, Name = "Star Amulet",      ShortTag = "AML", Slot = EquipmentSlotType.Amulet, SetType = EquipmentSetType.RoyalPaladin, Rarity = ItemRarity.Epic, MaxHealth = 22f, Shield = 15f, StartBattleShield = 24f },
 
         // ---- SET 3: CRIMSON DRAGON (S-Tier Legendary — ĐỘC QUYỀN RƯƠNG KIM CƯƠNG, KHÔNG RƠI Ở ẢI, KHÔNG GHÉP LÊN ĐƯỢC) ----
-        new EquipmentDefinition { Id = 18, Name = "Dragonflame Sword", ShortTag = "S-WPN", Slot = EquipmentSlotType.Weapon, SetType = EquipmentSetType.CrimsonDragon, Rarity = ItemRarity.Legendary, IsDiamondGachaExclusive = true, Damage = 11.0f, CritRate = 7.5f, CritDamage = 18f },
-        new EquipmentDefinition { Id = 19, Name = "Dragonlord Armor",  ShortTag = "S-ARM", Slot = EquipmentSlotType.Armor,  SetType = EquipmentSetType.CrimsonDragon, Rarity = ItemRarity.Legendary, IsDiamondGachaExclusive = true, MaxHealth = 70f, Shield = 20f, StartBattleShield = 18f },
-        new EquipmentDefinition { Id = 20, Name = "Dragon Warhelm",    ShortTag = "S-HLM", Slot = EquipmentSlotType.Helmet, SetType = EquipmentSetType.CrimsonDragon, Rarity = ItemRarity.Legendary, IsDiamondGachaExclusive = true, MaxHealth = 58f, Shield = 14f, Dodge = 6.5f, StartBattleMana = 15f },
-        new EquipmentDefinition { Id = 21, Name = "Dragonflame Boots", ShortTag = "S-BTS", Slot = EquipmentSlotType.Boots,  SetType = EquipmentSetType.CrimsonDragon, Rarity = ItemRarity.Legendary, IsDiamondGachaExclusive = true, MaxHealth = 48f, CritRate = 6.0f, Dodge = 8.0f },
-        new EquipmentDefinition { Id = 22, Name = "Phoenix Ring",      ShortTag = "S-RNG", Slot = EquipmentSlotType.Ring,   SetType = EquipmentSetType.CrimsonDragon, Rarity = ItemRarity.Legendary, IsDiamondGachaExclusive = true, Damage = 8.0f, CritDamage = 22f, Match4BonusHeal = 9f },
-        new EquipmentDefinition { Id = 23, Name = "Dragon Heart",      ShortTag = "S-AML", Slot = EquipmentSlotType.Amulet, SetType = EquipmentSetType.CrimsonDragon, Rarity = ItemRarity.Legendary, IsDiamondGachaExclusive = true, MaxHealth = 35f, Shield = 22f, StartBattleShield = 35f, StartBattleMana = 10f }
+        // Cân bằng lại chỉ số phẳng (~15%) để tránh 1-hit đè bẹp chiến thuật khi quay trúng sớm, bù bằng Set Bonus nổ bàn cờ 6 món.
+        new EquipmentDefinition { Id = 18, Name = "Dragonflame Sword", ShortTag = "S-WPN", Slot = EquipmentSlotType.Weapon, SetType = EquipmentSetType.CrimsonDragon, Rarity = ItemRarity.Legendary, IsDiamondGachaExclusive = true, Damage = 9.5f, CritRate = 6.5f, CritDamage = 16f },
+        new EquipmentDefinition { Id = 19, Name = "Dragonlord Armor",  ShortTag = "S-ARM", Slot = EquipmentSlotType.Armor,  SetType = EquipmentSetType.CrimsonDragon, Rarity = ItemRarity.Legendary, IsDiamondGachaExclusive = true, MaxHealth = 60f, Shield = 17f, StartBattleShield = 15f },
+        new EquipmentDefinition { Id = 20, Name = "Dragon Warhelm",    ShortTag = "S-HLM", Slot = EquipmentSlotType.Helmet, SetType = EquipmentSetType.CrimsonDragon, Rarity = ItemRarity.Legendary, IsDiamondGachaExclusive = true, MaxHealth = 50f, Shield = 12f, Dodge = 6.0f, StartBattleMana = 15f },
+        new EquipmentDefinition { Id = 21, Name = "Dragonflame Boots", ShortTag = "S-BTS", Slot = EquipmentSlotType.Boots,  SetType = EquipmentSetType.CrimsonDragon, Rarity = ItemRarity.Legendary, IsDiamondGachaExclusive = true, MaxHealth = 42f, CritRate = 5.5f, Dodge = 7.0f },
+        new EquipmentDefinition { Id = 22, Name = "Phoenix Ring",      ShortTag = "S-RNG", Slot = EquipmentSlotType.Ring,   SetType = EquipmentSetType.CrimsonDragon, Rarity = ItemRarity.Legendary, IsDiamondGachaExclusive = true, Damage = 7.0f, CritDamage = 20f, Match4BonusHeal = 8f },
+        new EquipmentDefinition { Id = 23, Name = "Dragon Heart",      ShortTag = "S-AML", Slot = EquipmentSlotType.Amulet, SetType = EquipmentSetType.CrimsonDragon, Rarity = ItemRarity.Legendary, IsDiamondGachaExclusive = true, MaxHealth = 30f, Shield = 19f, StartBattleShield = 30f, StartBattleMana = 10f }
     };
 
     public static readonly RewardMilestoneDefinition[] Milestones = new RewardMilestoneDefinition[]
     {
-        new RewardMilestoneDefinition { Index = 0, Title = "First Steps",         ConditionText = "Earn 3 Stars",           IsEndlessMilestone = false, TargetValue = 3,  GoldReward = 60,  DiamondReward = 2,  BonusEquipmentId = -1 },
-        new RewardMilestoneDefinition { Index = 1, Title = "Rising Hero",         ConditionText = "Earn 6 Stars",           IsEndlessMilestone = false, TargetValue = 6,  GoldReward = 110, DiamondReward = 4,  BonusEquipmentId = -1 },
-        new RewardMilestoneDefinition { Index = 2, Title = "Battle Veteran",      ConditionText = "Earn 9 Stars",           IsEndlessMilestone = false, TargetValue = 9,  GoldReward = 180, DiamondReward = 6,  BonusEquipmentId = 8 },  // Frost Visor (Rare)
-        new RewardMilestoneDefinition { Index = 3, Title = "Master Tactician",    ConditionText = "Earn 12 Stars",          IsEndlessMilestone = false, TargetValue = 12, GoldReward = 280, DiamondReward = 10, BonusEquipmentId = -1 },
-        new RewardMilestoneDefinition { Index = 4, Title = "Perfect Conqueror",   ConditionText = "Earn 15 Stars",          IsEndlessMilestone = false, TargetValue = 15, GoldReward = 450, DiamondReward = 15, BonusEquipmentId = 12 }, // Paladin Blade (Epic)
-        new RewardMilestoneDefinition { Index = 5, Title = "Endless Survivor",    ConditionText = "Clear Endless Round 3",  IsEndlessMilestone = true,  TargetValue = 3,  GoldReward = 120, DiamondReward = 3,  BonusEquipmentId = -1 },
-        new RewardMilestoneDefinition { Index = 6, Title = "Golem Slayer",        ConditionText = "Clear Endless Round 5",  IsEndlessMilestone = true,  TargetValue = 5,  GoldReward = 250, DiamondReward = 8,  BonusEquipmentId = 11 }, // Frost Pendant (Rare)
-        new RewardMilestoneDefinition { Index = 7, Title = "Legend of the Board", ConditionText = "Clear Endless Round 10", IsEndlessMilestone = true,  TargetValue = 10, GoldReward = 500, DiamondReward = 15, BonusEquipmentId = 13 }, // Paladin Plate (Epic)
-        new RewardMilestoneDefinition { Index = 8, Title = "Abyssal Challenger",  ConditionText = "Clear Endless Round 15", IsEndlessMilestone = true,  TargetValue = 15, GoldReward = 350, DiamondReward = 8,  BonusEquipmentId = 15 }, // Paladin Greaves (Epic)
-        new RewardMilestoneDefinition { Index = 9, Title = "Eternal Champion",    ConditionText = "Clear Endless Round 22", IsEndlessMilestone = true,  TargetValue = 22, GoldReward = 600, DiamondReward = 12, BonusEquipmentId = -1 }
+        new RewardMilestoneDefinition { Index = 0,  Title = "First Steps",         ConditionText = "Earn 3 Stars",           IsEndlessMilestone = false, TargetValue = 3,  GoldReward = 60,  DiamondReward = 2,  BonusEquipmentId = -1 },
+        new RewardMilestoneDefinition { Index = 1,  Title = "Rising Hero",         ConditionText = "Earn 6 Stars",           IsEndlessMilestone = false, TargetValue = 6,  GoldReward = 110, DiamondReward = 4,  BonusEquipmentId = -1 },
+        new RewardMilestoneDefinition { Index = 2,  Title = "Battle Veteran",      ConditionText = "Earn 9 Stars",           IsEndlessMilestone = false, TargetValue = 9,  GoldReward = 180, DiamondReward = 6,  BonusEquipmentId = 8 },  // Frost Visor (Rare)
+        new RewardMilestoneDefinition { Index = 3,  Title = "Master Tactician",    ConditionText = "Earn 12 Stars",          IsEndlessMilestone = false, TargetValue = 12, GoldReward = 280, DiamondReward = 10, BonusEquipmentId = -1 },
+        new RewardMilestoneDefinition { Index = 4,  Title = "Forest Conqueror",    ConditionText = "Earn 15 Stars",          IsEndlessMilestone = false, TargetValue = 15, GoldReward = 450, DiamondReward = 15, BonusEquipmentId = 12 }, // Paladin Blade (Epic)
+        new RewardMilestoneDefinition { Index = 5,  Title = "Endless Survivor",    ConditionText = "Clear Endless Round 3",  IsEndlessMilestone = true,  TargetValue = 3,  GoldReward = 120, DiamondReward = 3,  BonusEquipmentId = -1 },
+        new RewardMilestoneDefinition { Index = 6,  Title = "Golem Slayer",        ConditionText = "Clear Endless Round 5",  IsEndlessMilestone = true,  TargetValue = 5,  GoldReward = 250, DiamondReward = 8,  BonusEquipmentId = 11 }, // Frost Pendant (Rare)
+        new RewardMilestoneDefinition { Index = 7,  Title = "Legend of the Board", ConditionText = "Clear Endless Round 10", IsEndlessMilestone = true,  TargetValue = 10, GoldReward = 500, DiamondReward = 15, BonusEquipmentId = 13 }, // Paladin Plate (Epic)
+        new RewardMilestoneDefinition { Index = 8,  Title = "Abyssal Challenger",  ConditionText = "Clear Endless Round 15", IsEndlessMilestone = true,  TargetValue = 15, GoldReward = 350, DiamondReward = 8,  BonusEquipmentId = 15 }, // Paladin Greaves (Epic)
+        new RewardMilestoneDefinition { Index = 9,  Title = "Eternal Champion",    ConditionText = "Clear Endless Round 22", IsEndlessMilestone = true,  TargetValue = 22, GoldReward = 600, DiamondReward = 12, BonusEquipmentId = -1 },
+        // Mốc bổ sung cho Chapter 2..4 (giữ nguyên bit index 0..9 để tương thích save cũ)
+        new RewardMilestoneDefinition { Index = 10, Title = "Desert Pathfinder",   ConditionText = "Earn 24 Stars",          IsEndlessMilestone = false, TargetValue = 24, GoldReward = 550, DiamondReward = 12, BonusEquipmentId = 14 }, // Paladin Crown (Epic)
+        new RewardMilestoneDefinition { Index = 11, Title = "Volcano Challenger",  ConditionText = "Earn 36 Stars",          IsEndlessMilestone = false, TargetValue = 36, GoldReward = 750, DiamondReward = 18, BonusEquipmentId = 17 }, // Star Amulet (Epic)
+        new RewardMilestoneDefinition { Index = 12, Title = "Citadel Breaker",     ConditionText = "Earn 48 Stars",          IsEndlessMilestone = false, TargetValue = 48, GoldReward = 950, DiamondReward = 22, BonusEquipmentId = -1 },
+        new RewardMilestoneDefinition { Index = 13, Title = "Hero of the Realm",   ConditionText = "Earn 60 Stars",          IsEndlessMilestone = false, TargetValue = 60, GoldReward = 1400, DiamondReward = 35, BonusEquipmentId = -1 }
     };
 
     // 12 ô Shop khớp đúng 3 khu (4 Coin + 4 Diamond + 4 Other) trong GameScene.unity — KHÔNG bán lẻ đồ S-Tier!
@@ -289,6 +308,19 @@ public static class MetaProgressionSystem
             case ItemRarity.Legendary: return 250 + lvStep * 80;
             default: return 20 + lvStep * 10;
         }
+    }
+
+    public static int GetMaxAllowedEquipmentLevel(SecureGameData data)
+    {
+        if (!ENABLE_CHAPTER_UPGRADE_CAP || data == null) return MAX_EQUIPMENT_LEVEL;
+        int unlockedChapter = data.GetMaxUnlockedChapter(5, 4);
+        // Ch.1 -> Lv.2, Ch.2 -> Lv.3, Ch.3 -> Lv.4, Ch.4 -> Lv.5
+        return Mathf.Clamp(unlockedChapter + 1, 2, MAX_EQUIPMENT_LEVEL);
+    }
+
+    public static int GetRequiredChapterForEquipmentLevel(int targetLevel)
+    {
+        return Mathf.Clamp(targetLevel - 1, 1, 4);
     }
 
     public static float GetEquipmentLevelScale(int level)
@@ -440,25 +472,25 @@ public static class MetaProgressionSystem
     {
         if (setCounts == null || setCounts.Length < 4) return;
 
-        // Iron Knight (Common)
+        // Iron Knight (Common) — 6pc giảm hao hụt khiên mỗi lượt (-12%: 30% -> 18%)
         if (setCounts[0] >= 2) bonuses.MaxHealth += 15f;
         if (setCounts[0] >= 4) bonuses.Damage += 2.5f;
-        if (setCounts[0] >= 6) bonuses.StartBattleShield += 12f;
+        if (setCounts[0] >= 6) { bonuses.StartBattleShield += 12f; bonuses.ShieldDecayReduction += 0.12f; }
 
-        // Frost Vanguard (Rare)
+        // Frost Vanguard (Rare) — 6pc đẩy lùi hồi chiêu Support của quái phụ +1 lượt khi Match-4+
         if (setCounts[1] >= 2) { bonuses.MaxHealth += 25f; bonuses.Shield += 5f; }
         if (setCounts[1] >= 4) { bonuses.Damage += 4.0f; bonuses.CritRate += 3.0f; }
-        if (setCounts[1] >= 6) { bonuses.StartBattleMana += 10f; bonuses.GemPowerBonusPercent += 0.05f; }
+        if (setCounts[1] >= 6) { bonuses.StartBattleMana += 10f; bonuses.GemPowerBonusPercent += 0.05f; bonuses.Match4DelaySupportTurns += 1; }
 
-        // Royal Paladin (Epic)
+        // Royal Paladin (Epic) — 6pc tăng +15% Mana từ ngọc Mana để spam AOE/ULT
         if (setCounts[2] >= 2) { bonuses.MaxHealth += 40f; bonuses.Shield += 8f; }
         if (setCounts[2] >= 4) { bonuses.Damage += 6.0f; bonuses.CritRate += 5.0f; }
-        if (setCounts[2] >= 6) { bonuses.StartBattleMana += 15f; bonuses.GemPowerBonusPercent += 0.08f; }
+        if (setCounts[2] >= 6) { bonuses.StartBattleMana += 15f; bonuses.GemPowerBonusPercent += 0.08f; bonuses.ManaGainBonusPercent += 0.15f; }
 
-        // Crimson Dragon (S-Tier Legendary — Độc quyền Kim Cương; StartMana tối đa 50 MP với full 6 món)
-        if (setCounts[3] >= 2) { bonuses.MaxHealth += 60f; bonuses.Damage += 6.0f; }
-        if (setCounts[3] >= 4) { bonuses.CritRate += 8.0f; bonuses.GemPowerBonusPercent += 0.12f; }
-        if (setCounts[3] >= 6) { bonuses.StartBattleMana += 25f; bonuses.Match4BonusHeal += 8f; }
+        // Crimson Dragon (S-Tier Legendary) — 6pc tăng sức mạnh nổ lan Match-4/5+ & Overkill Cleave
+        if (setCounts[3] >= 2) { bonuses.MaxHealth += 52f; bonuses.Damage += 5.5f; }
+        if (setCounts[3] >= 4) { bonuses.CritRate += 7.0f; bonuses.GemPowerBonusPercent += 0.10f; }
+        if (setCounts[3] >= 6) { bonuses.StartBattleMana += 25f; bonuses.Match4BonusHeal += 8f; bonuses.ExtraBlastBonusFactor += 0.12f; bonuses.OverkillCleaveBonusRatio += 0.15f; }
     }
 
     public static PlayerMetaBonuses CalculatePlayerBonuses(SecureGameData data)
@@ -601,6 +633,14 @@ public static class MetaProgressionSystem
         if (inst.level >= MAX_EQUIPMENT_LEVEL)
         {
             feedback = $"{eq.Name} is MAX Lv.{MAX_EQUIPMENT_LEVEL}!";
+            return false;
+        }
+
+        int chapterCap = GetMaxAllowedEquipmentLevel(data);
+        if (inst.level >= chapterCap)
+        {
+            int nextCh = GetRequiredChapterForEquipmentLevel(inst.level + 1);
+            feedback = $"Upgrade cap Lv.{chapterCap}! Unlock Chapter {nextCh} to raise cap.";
             return false;
         }
 
@@ -996,9 +1036,11 @@ public static class MetaProgressionSystem
         BattleEquipmentDropResult result = default;
         if (data == null) return result;
 
+        int chapter = Mathf.Clamp(((Mathf.Max(1, levelId) - 1) / 5) + 1, 1, 4);
         float dropChance;
-        if (isBossLevel) dropChance = isFirstClear ? 0.55f : 0.45f;
-        else if (levelId >= 3) dropChance = isFirstClear ? 0.40f : 0.32f;
+        if (isBossLevel) dropChance = isFirstClear ? 0.65f : 0.50f;
+        else if (chapter >= 3) dropChance = isFirstClear ? 0.48f : 0.36f;
+        else if (chapter == 2 || levelId >= 3) dropChance = isFirstClear ? 0.42f : 0.32f;
         else dropChance = isFirstClear ? 0.35f : 0.28f;
 
         float rDrop = roll01 != null ? roll01() : Random.value;
@@ -1006,9 +1048,27 @@ public static class MetaProgressionSystem
 
         float rTier = roll01 != null ? roll01() : Random.value;
         ItemRarity rarity;
-        if (isBossLevel)
+        if (chapter >= 4)
         {
-            rarity = rTier < 0.32f ? ItemRarity.Epic : ItemRarity.Rare;
+            rarity = isBossLevel
+                ? (rTier < 0.70f ? ItemRarity.Epic : ItemRarity.Rare)
+                : (rTier < 0.45f ? ItemRarity.Epic : ItemRarity.Rare);
+        }
+        else if (chapter == 3)
+        {
+            rarity = isBossLevel
+                ? (rTier < 0.55f ? ItemRarity.Epic : ItemRarity.Rare)
+                : (rTier < 0.30f ? ItemRarity.Epic : ItemRarity.Rare);
+        }
+        else if (chapter == 2)
+        {
+            rarity = isBossLevel
+                ? (rTier < 0.38f ? ItemRarity.Epic : ItemRarity.Rare)
+                : (rTier < 0.12f ? ItemRarity.Epic : (rTier < 0.78f ? ItemRarity.Rare : ItemRarity.Common));
+        }
+        else if (isBossLevel)
+        {
+            rarity = rTier < 0.28f ? ItemRarity.Epic : ItemRarity.Rare;
         }
         else if (levelId >= 3)
         {
@@ -1204,13 +1264,14 @@ public static class MetaProgressionSystem
             }
         }
 
-        // 3. Có món đang mặc nâng được bằng Gold
+        // 3. Có món đang mặc nâng được bằng Gold (và chưa chạm trần cường hóa của Chapter hiện tại)
+        int chapterCap = GetMaxAllowedEquipmentLevel(data);
         for (int slot = 0; slot < SecureGameData.EQUIPMENT_SLOT_COUNT; slot++)
         {
             int uid = data.GetEquippedInstanceUid(slot);
             if (uid <= 0 || !data.TryGetEquipmentInstance(uid, out EquipmentInstance inst)) continue;
             EquipmentDefinition eq = Equipments[inst.itemId];
-            if (inst.level < MAX_EQUIPMENT_LEVEL && data.Gold >= GetEquipmentUpgradeCost(eq.Rarity, inst.level))
+            if (inst.level < chapterCap && data.Gold >= GetEquipmentUpgradeCost(eq.Rarity, inst.level))
             {
                 return true;
             }

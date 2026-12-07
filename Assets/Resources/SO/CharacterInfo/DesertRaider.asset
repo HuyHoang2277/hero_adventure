@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f5d7c8093ca04a54e8868385ec2de9fb, type: 3}
+  m_Name: DesertRaider
+  m_EditorClassIdentifier: 
+  displayName: Desert Gorgon
+  bossSkillType: 0
+  maxHealth: 152
+  baseShield: 14
+  baseBlockRate: 9
+  baseDamage: 19
+  baseCritRate: 12
+  baseCritDamage: 55
+  characterAnim: {fileID: 9100000, guid: 8c6a4f34affa8e548b7aa118c4682c23, type: 2}
+  defaultCharacterSprite: {fileID: 337370154, guid: acbfa97594310a74d8c2a76eb024d6f5, type: 3}
+  portraitSprite: {fileID: 337370154, guid: acbfa97594310a74d8c2a76eb024d6f5, type: 3}
+  spriteTint: {r: 1, g: 1, b: 1, a: 1}
+  visualScaleMultiplier: 1
+  needsRuntimeShadow: 1
+  shadowLocalOffset: {x: 0, y: -0.36}
+  shadowLocalScale: {x: 0.76, y: 0.28}

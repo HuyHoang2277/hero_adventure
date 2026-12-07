@@ -6,6 +6,11 @@ public class Player : BaseCharacter
 
     public float GemPowerMultiplier { get; private set; } = 1f;
     public float Match4BonusHeal { get; private set; } = 0f;
+    public float ShieldDecayReduction { get; private set; } = 0f;
+    public int Match4DelaySupportTurns { get; private set; } = 0;
+    public float ManaGainBonusPercent { get; private set; } = 0f;
+    public float ExtraBlastBonusFactor { get; private set; } = 0f;
+    public float OverkillCleaveBonusRatio { get; private set; } = 0f;
 
     public override void InitStat(CharacterInfoSO statData = null)
     {
@@ -34,6 +39,11 @@ public class Player : BaseCharacter
 
         GemPowerMultiplier = 1f + bonuses.GemPowerBonusPercent;
         Match4BonusHeal = bonuses.Match4BonusHeal;
+        ShieldDecayReduction = bonuses.ShieldDecayReduction;
+        Match4DelaySupportTurns = bonuses.Match4DelaySupportTurns;
+        ManaGainBonusPercent = bonuses.ManaGainBonusPercent;
+        ExtraBlastBonusFactor = bonuses.ExtraBlastBonusFactor;
+        OverkillCleaveBonusRatio = bonuses.OverkillCleaveBonusRatio;
         currentMana = Mathf.Clamp(currentMana + bonuses.StartBattleMana, 0f, maxMana);
 
         BroadcastUIUpdate();

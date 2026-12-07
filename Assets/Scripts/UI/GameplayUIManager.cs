@@ -1546,12 +1546,13 @@ public class GameplayUIManager : MonoBehaviour
             LevelConfig cfg = GameModeManager.Instance.CurrentLevelConfig;
             IGameModeStrategy strategy = BattleManager.Instance?.CurrentStrategy;
             int totalWaves = strategy != null ? strategy.GetTotalWaves() : Mathf.Max(1, cfg?.MaxWaves ?? 3);
+            int chId = cfg != null ? Mathf.Max(1, cfg.ChapterID) : 1;
             int lvId = cfg != null ? cfg.LevelID : 1;
             bool isBoss = strategy != null && strategy.IsBossWave();
             float threeStarHp = cfg != null ? cfg.threeStarHPThreshold : 70f;
 
             string bossTag = isBoss ? " <color=#FBBF24>[BOSS]</color>" : "";
-            roundText.text = $"LV.{lvId} - WAVE {round}/{totalWaves}{bossTag}  <size=72%><color=#FAD15C>(3-STAR >{threeStarHp:0}% HP)</color></size>";
+            roundText.text = $"CH.{chId} LV.{lvId} - WAVE {round}/{totalWaves}{bossTag}  <size=72%><color=#FAD15C>(3-STAR >{threeStarHp:0}% HP)</color></size>";
         }
         else
         {

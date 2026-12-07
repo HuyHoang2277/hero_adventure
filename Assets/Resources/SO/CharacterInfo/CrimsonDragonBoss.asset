@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f5d7c8093ca04a54e8868385ec2de9fb, type: 3}
+  m_Name: CrimsonDragonBoss
+  m_EditorClassIdentifier: 
+  displayName: Crimson Dragon
+  bossSkillType: 2
+  maxHealth: 350
+  baseShield: 42
+  baseBlockRate: 11
+  baseDamage: 25
+  baseCritRate: 14
+  baseCritDamage: 65
+  characterAnim: {fileID: 9100000, guid: 9a3e6ab488746db46918c87cb9c5e1b5, type: 2}
+  defaultCharacterSprite: {fileID: -1330424530, guid: ed7623f0002b8cf468a9d0dcd3a68f2a, type: 3}
+  portraitSprite: {fileID: 0}
+  spriteTint: {r: 1, g: 0.3, b: 0.18, a: 1}
+  visualScaleMultiplier: 1.18
+  needsRuntimeShadow: 0
+  shadowLocalOffset: {x: 0, y: -0.37}
+  shadowLocalScale: {x: 0.76, y: 0.24}

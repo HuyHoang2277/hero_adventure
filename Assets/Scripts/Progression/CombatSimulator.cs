@@ -6,7 +6,9 @@ public enum SimGearPreset
 {
     None,
     StarterIronSword,
+    Ch1IronSetLv2,
     MidGameFrostRareSet,
+    Ch3PaladinEpicLv4,
     FullPaladinEpicMaxed,
     FullDragonSTierMaxed
 }
@@ -90,6 +92,7 @@ public struct SimConfig
 
 public struct LevelSimulationReport
 {
+    public int ChapterID;
     public int LevelID;
     public bool IsBossLevel;
     public int Runs;
@@ -130,6 +133,7 @@ public static class CombatSimulator
         public float Shield;
         public float Mana;
         public bool IsBoss;
+        public BossSkillArchetype BossSkillType;
         public float BaseDamage;
         public float BaseCritRate;
         public float BaseCritDamage;
@@ -139,6 +143,11 @@ public static class CombatSimulator
         public float CurDodge;
         public float GemMultiplier = 1f;
         public float Match4BonusHeal = 0f;
+        public float ShieldDecayReduction = 0f;
+        public int Match4DelaySupportTurns = 0;
+        public float ManaGainBonusPercent = 0f;
+        public float ExtraBlastBonusFactor = 0f;
+        public float OverkillCleaveBonusRatio = 0f;
         public int SupportCooldown = 2;
         public int MaxSupportCooldown = 2;
         public float LastOverkill = 0f;
@@ -352,6 +361,7 @@ public static class CombatSimulator
 
         return new LevelSimulationReport
         {
+            ChapterID = levelConfig != null ? Mathf.Max(1, levelConfig.ChapterID) : 1,
             LevelID = levelConfig != null ? levelConfig.LevelID : 0,
             IsBossLevel = levelConfig != null && levelConfig.IsBossLevel,
             Runs = runs,
@@ -446,7 +456,7 @@ public static class CombatSimulator
             turnCounter++;
 
             // 1. Lượt Player
-            if (turn > 1) player.TickTurn(cfg.ShieldTurnDecayRate);
+            if (turn > 1) player.TickTurn(Math.Max(0f, cfg.ShieldTurnDecayRate - player.ShieldDecayReduction));
             SimulateBoardMove(player, enemies, null, true, cfg, rng, 0f);
 
             enemies.RemoveAll(e => e.IsDead);
@@ -544,10 +554,11 @@ public static class CombatSimulator
             AccumulateGem(gType, mult, cfg.CritGemBonusCritDamage, ref turnDamage, ref turnHealFlat, ref turnHealPct, ref turnShieldFlat, ref turnShieldPct, ref turnMana, ref turnCrit, ref turnCdmg, ref turnDodge);
 
             int extraGems = gCount == 4 ? 4 : (gCount >= 5 ? 9 : 0);
+            float blastFactor = cfg.ExtraBlastGemFactor + (isPlayer ? actor.ExtraBlastBonusFactor : 0f);
             for (int e = 0; e < extraGems; e++)
             {
                 GemType extraType = RollWeightedGem(rng);
-                AccumulateGem(extraType, cfg.ExtraBlastGemFactor * falloff, cfg.CritGemBonusCritDamage, ref turnDamage, ref turnHealFlat, ref turnHealPct, ref turnShieldFlat, ref turnShieldPct, ref turnMana, ref turnCrit, ref turnCdmg, ref turnDodge);
+                AccumulateGem(extraType, blastFactor * falloff, cfg.CritGemBonusCritDamage, ref turnDamage, ref turnHealFlat, ref turnHealPct, ref turnShieldFlat, ref turnShieldPct, ref turnMana, ref turnCrit, ref turnCdmg, ref turnDodge);
             }
         }
 
@@ -559,11 +570,22 @@ public static class CombatSimulator
             actor.Heal((turnHealFlat * gemMult + actor.MaxHp * turnHealPct * maxHpPctScale) * comboMult);
         if (turnShieldFlat > 0f || turnShieldPct > 0f)
             actor.AddShield((turnShieldFlat * gemMult + actor.MaxHp * turnShieldPct * maxHpPctScale) * comboMult);
-        if (isPlayer && maxAnyMatch >= 4 && actor.Match4BonusHeal > 0f) actor.Heal(actor.Match4BonusHeal);
+        if (isPlayer && maxAnyMatch >= 4)
+        {
+            if (actor.Match4BonusHeal > 0f) actor.Heal(actor.Match4BonusHeal);
+            if (actor.Match4DelaySupportTurns > 0 && targets != null)
+            {
+                for (int i = 0; i < targets.Count; i++)
+                {
+                    if (!targets[i].IsDead) targets[i].SupportCooldown += actor.Match4DelaySupportTurns;
+                }
+            }
+        }
 
         if (turnMana > 0f)
         {
-            float gained = turnMana * comboMult;
+            float manaMult = isPlayer ? (1f + actor.ManaGainBonusPercent) : 1f;
+            float gained = turnMana * comboMult * manaMult;
             actor.AddMana(gained);
             if (!isPlayer && !actor.IsBoss && livingBoss != null)
             {
@@ -599,7 +621,8 @@ public static class CombatSimulator
 
                 if ((damageGroups >= 2 || maxDamageMatch >= 4) && target.IsDead && target.LastOverkill >= 1f)
                 {
-                    ApplySimOverkillCleave(target, targets, cfg.OverkillCleaveRatio, rng);
+                    float effCleave = Math.Min(1f, cfg.OverkillCleaveRatio + actor.OverkillCleaveBonusRatio);
+                    ApplySimOverkillCleave(target, targets, effCleave, rng);
                 }
             }
 
@@ -647,9 +670,32 @@ public static class CombatSimulator
                 skillCaster.Mana = 0f;
                 if (skillCaster.IsBoss)
                 {
-                    skillCaster.AddShield(skillCaster.MaxHp * cfg.BossSkillShieldPercent);
-                    float bossDmg = skillCaster.RollAttackDamage(cfg.BossSkillDamageMultiplier, rng);
-                    target.TakeDamage(bossDmg, rng, skillCaster, enemySunder, cfg.ShieldBreakBonusDamageRatio, cfg.ShieldBreakWeakenRatio);
+                    float skillDmgMult = cfg.BossSkillDamageMultiplier;
+                    float skillPierce = enemySunder;
+                    switch (skillCaster.BossSkillType)
+                    {
+                        case BossSkillArchetype.SandstormDrain:
+                            target.Mana = Math.Max(0f, target.Mana - 35f);
+                            target.WeakenRatio = Math.Max(target.WeakenRatio, 0.25f);
+                            target.WeakenTurns = Math.Max(target.WeakenTurns, 2);
+                            skillDmgMult = Math.Max(cfg.BossSkillDamageMultiplier, 1.80f);
+                            break;
+                        case BossSkillArchetype.DragonInferno:
+                            skillPierce = Math.Min(0.75f, enemySunder + 0.20f);
+                            skillDmgMult = Math.Max(cfg.BossSkillDamageMultiplier + 0.15f, 1.90f);
+                            break;
+                        case BossSkillArchetype.DemonKingDominion:
+                            skillCaster.AddShield(skillCaster.MaxHp * cfg.BossSkillShieldPercent);
+                            target.Mana = Math.Max(0f, target.Mana - 30f);
+                            skillPierce = Math.Min(0.75f, enemySunder + 0.25f);
+                            skillDmgMult = Math.Max(cfg.BossSkillDamageMultiplier + 0.25f, 2.00f);
+                            break;
+                        default:
+                            skillCaster.AddShield(skillCaster.MaxHp * cfg.BossSkillShieldPercent);
+                            break;
+                    }
+                    float bossDmg = skillCaster.RollAttackDamage(skillDmgMult, rng);
+                    target.TakeDamage(bossDmg, rng, skillCaster, skillPierce, cfg.ShieldBreakBonusDamageRatio, cfg.ShieldBreakWeakenRatio);
                 }
                 else
                 {
@@ -778,11 +824,18 @@ public static class CombatSimulator
         float startShield = 0f;
         float startMana = 0f;
         float m4Heal = 0f;
+        float shieldDecayRed = 0f;
+        int m4DelaySup = 0;
+        float manaGainBonus = 0f;
+        float extraBlastBonus = 0f;
+        float cleaveBonus = 0f;
 
         int[] presetIds = null;
         int presetLv = 1;
         if (cfg.GearPreset == SimGearPreset.StarterIronSword) { presetIds = new[] { 0 }; presetLv = 1; }
-        else if (cfg.GearPreset == SimGearPreset.MidGameFrostRareSet) { presetIds = new[] { 6, 7, 8, 9, 10, 11 }; presetLv = 2; }
+        else if (cfg.GearPreset == SimGearPreset.Ch1IronSetLv2) { presetIds = new[] { 0, 1, 2, 3, 4, 5 }; presetLv = 2; }
+        else if (cfg.GearPreset == SimGearPreset.MidGameFrostRareSet) { presetIds = new[] { 6, 7, 8, 9, 10, 11 }; presetLv = 3; }
+        else if (cfg.GearPreset == SimGearPreset.Ch3PaladinEpicLv4) { presetIds = new[] { 12, 13, 14, 15, 16, 17 }; presetLv = 4; }
         else if (cfg.GearPreset == SimGearPreset.FullPaladinEpicMaxed) { presetIds = new[] { 12, 13, 14, 15, 16, 17 }; presetLv = 5; }
         else if (cfg.GearPreset == SimGearPreset.FullDragonSTierMaxed) { presetIds = new[] { 18, 19, 20, 21, 22, 23 }; presetLv = 5; }
 
@@ -818,6 +871,11 @@ public static class CombatSimulator
             startMana += setBonus.StartBattleMana;
             m4Heal += setBonus.Match4BonusHeal;
             gemMult += setBonus.GemPowerBonusPercent;
+            shieldDecayRed += setBonus.ShieldDecayReduction;
+            m4DelaySup += setBonus.Match4DelaySupportTurns;
+            manaGainBonus += setBonus.ManaGainBonusPercent;
+            extraBlastBonus += setBonus.ExtraBlastBonusFactor;
+            cleaveBonus += setBonus.OverkillCleaveBonusRatio;
         }
 
         SimUnit u = new SimUnit
@@ -831,7 +889,12 @@ public static class CombatSimulator
             BaseCritDamage = Math.Min(140f, cdmg),
             BaseDodge = Math.Min(35f, dodge),
             GemMultiplier = gemMult,
-            Match4BonusHeal = m4Heal
+            Match4BonusHeal = m4Heal,
+            ShieldDecayReduction = shieldDecayRed,
+            Match4DelaySupportTurns = m4DelaySup,
+            ManaGainBonusPercent = manaGainBonus,
+            ExtraBlastBonusFactor = extraBlastBonus,
+            OverkillCleaveBonusRatio = cleaveBonus
         };
         u.RecalculateBuffs();
         return u;
@@ -919,6 +982,7 @@ public static class CombatSimulator
             Shield = so.baseShield * shdMult,
             Mana = 0f,
             IsBoss = isBoss,
+            BossSkillType = so.bossSkillType,
             BaseDamage = so.baseDamage * dmgMult,
             BaseCritRate = so.baseCritRate,
             BaseCritDamage = so.baseCritDamage,

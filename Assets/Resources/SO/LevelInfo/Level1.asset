@@ -12,7 +12,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a0de800aa86aa60429fb8cba2d9c3cd5, type: 3}
   m_Name: Level1
   m_EditorClassIdentifier: 
+  ChapterID: 1
   LevelID: 1
+  StageDisplayName: 
   IsBossLevel: 0
   MaxWaves: 2
   twoStarHPThreshold: 30

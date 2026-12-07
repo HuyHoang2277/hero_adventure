@@ -581,6 +581,13 @@ public class SecureGameData
         }
     }
 
+    public int GetMaxUnlockedChapter(int levelsPerChapter = 5, int totalChapters = 4)
+    {
+        int safePerChapter = Mathf.Max(1, levelsPerChapter);
+        int chapter = ((Mathf.Max(1, _maxUnlockedLevel) - 1) / safePerChapter) + 1;
+        return Mathf.Clamp(chapter, 1, Mathf.Max(1, totalChapters));
+    }
+
     /// <summary>
     /// Lưu số sao cao nhất cho màn chơi (levelId là 1-based từ LevelConfig.LevelID).
     /// </summary>

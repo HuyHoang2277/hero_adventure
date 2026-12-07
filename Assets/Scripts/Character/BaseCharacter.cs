@@ -61,6 +61,8 @@ public class BaseCharacter : MonoBehaviour
     protected Vector3 originalPosition;
     protected Vector3 initialSpawnPosition;
     protected bool hasRecordedInitialPos = false;
+    private Vector3 prefabBaseScale = Vector3.one;
+    private bool hasRecordedPrefabScale = false;
     protected SpriteRenderer runtimeGroundShadow;
     private static Sprite cachedShadowOvalSprite;
 
@@ -110,7 +112,20 @@ public class BaseCharacter : MonoBehaviour
         currentBlockRate = effectiveBaseBlockRate;
         
         if (animator != null) animator.runtimeAnimatorController = baseStatData.characterAnim;
-        if (spriteRenderer != null) spriteRenderer.sprite = baseStatData.defaultCharacterSprite;
+        if (spriteRenderer != null)
+        {
+            spriteRenderer.sprite = baseStatData.defaultCharacterSprite;
+            spriteRenderer.color = baseStatData.spriteTint.a > 0.01f ? baseStatData.spriteTint : Color.white;
+        }
+
+        if (!hasRecordedPrefabScale)
+        {
+            prefabBaseScale = transform.localScale;
+            if (prefabBaseScale.sqrMagnitude < 0.0001f) prefabBaseScale = Vector3.one;
+            hasRecordedPrefabScale = true;
+        }
+        float scaleMult = baseStatData.visualScaleMultiplier > 0.05f ? baseStatData.visualScaleMultiplier : 1f;
+        transform.localScale = prefabBaseScale * scaleMult;
 
         UpdateRuntimeGroundShadow();
         SyncOriginalPosition();
@@ -489,6 +504,33 @@ public class BaseCharacter : MonoBehaviour
         if (currentMana <= 0f) return;
         currentMana = 0f;
         BroadcastUIUpdate();
+    }
+
+    public virtual float DrainMana(float amount, bool showPopup = true)
+    {
+        if (amount <= 0.01f || currentMana <= 0.01f || IsDead()) return 0f;
+
+        float before = currentMana;
+        currentMana = RoundStat(Mathf.Max(0f, currentMana - amount));
+        float drained = before - currentMana;
+
+        if (drained >= 0.5f)
+        {
+            if (showPopup)
+            {
+                ObserverManager<EventID>.PostEvent(EventID.OnShowDamagePopup, new DamagePopupData
+                {
+                    Position = transform.position + Vector3.up * 0.92f,
+                    Damage = Mathf.RoundToInt(drained),
+                    PopupType = FloatingPopupType.Mana,
+                    CustomText = $"-{Mathf.RoundToInt(drained)} MP"
+                });
+            }
+            CombatVFXManager.Instance?.PlaySupportSparkle(transform.position, new Color(0.68f, 0.30f, 0.95f, 1f));
+        }
+
+        BroadcastUIUpdate();
+        return drained;
     }
 
     protected bool HasAnimatorParameter(string paramName)

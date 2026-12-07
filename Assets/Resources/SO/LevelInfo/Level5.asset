@@ -12,7 +12,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a0de800aa86aa60429fb8cba2d9c3cd5, type: 3}
   m_Name: Level5
   m_EditorClassIdentifier: 
+  ChapterID: 1
   LevelID: 5
+  StageDisplayName: 
   IsBossLevel: 1
   MaxWaves: 3
   twoStarHPThreshold: 35
@@ -21,7 +23,7 @@ MonoBehaviour:
   - Win Level
   - HP > 35%
   - HP > 65%
-  levelDifficultyMultiplier: 1.50
+  levelDifficultyMultiplier: 1.5
   waveScalingIncrement: 0.08
   PossibleEnemies:
   - {fileID: 11400000, guid: 6df6eb6f0b2846f4da89a8e0b9492a43, type: 2}

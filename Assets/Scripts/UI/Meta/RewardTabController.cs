@@ -312,7 +312,7 @@ public class RewardTabController : MonoBehaviour
 
         if (headerSummaryText != null)
         {
-            headerSummaryText.text = $"<color=#FAD15C>CAMPAIGN STARS: {totalStars} / 15</color>     |     <color=#D8B4FE>ENDLESS BEST: R{bestEndless}</color>";
+            headerSummaryText.text = $"<color=#FAD15C>CAMPAIGN STARS: {totalStars} / {MetaProgressionSystem.TOTAL_CAMPAIGN_STARS}</color>     |     <color=#D8B4FE>ENDLESS BEST: R{bestEndless}</color>";
         }
 
         for (int i = 0; i < rows.Count; i++)

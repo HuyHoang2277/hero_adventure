@@ -84,7 +84,7 @@ public class BalanceSimulatorWindow : EditorWindow
         btnRow.style.flexDirection = FlexDirection.Row;
         btnRow.style.marginBottom = 10;
 
-        Button runLevelsBtn = new Button(RunAllLevelsSimulation) { text = "Simulate Levels 1-5" };
+        Button runLevelsBtn = new Button(RunAllLevelsSimulation) { text = "Simulate All 20 Levels (Ch.1-4)" };
         runLevelsBtn.style.flexGrow = 1;
         runLevelsBtn.style.height = 30;
         runLevelsBtn.style.marginRight = 6;
@@ -197,7 +197,7 @@ public class BalanceSimulatorWindow : EditorWindow
         topRow.style.justifyContent = Justify.SpaceBetween;
 
         string bossTag = rep.IsBossLevel ? " [BOSS]" : "";
-        Label title = new Label($"Level {rep.LevelID}{bossTag}");
+        Label title = new Label($"Ch.{rep.ChapterID} · Level {rep.LevelID}{bossTag}");
         title.style.unityFontStyleAndWeight = FontStyle.Bold;
         title.style.fontSize = 14;
 

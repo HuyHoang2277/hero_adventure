@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f5d7c8093ca04a54e8868385ec2de9fb, type: 3}
+  m_Name: DesertBoss
+  m_EditorClassIdentifier: 
+  displayName: Desert Overlord
+  bossSkillType: 1
+  maxHealth: 310
+  baseShield: 36
+  baseBlockRate: 10
+  baseDamage: 23
+  baseCritRate: 12
+  baseCritDamage: 60
+  characterAnim: {fileID: 9100000, guid: f26e3e1ba2a42f64f917c505d59a6a73, type: 2}
+  defaultCharacterSprite: {fileID: -1713239344, guid: feae2852afd2b9d4cae507c3fdffdfd6, type: 3}
+  portraitSprite: {fileID: -1713239344, guid: feae2852afd2b9d4cae507c3fdffdfd6, type: 3}
+  spriteTint: {r: 1, g: 1, b: 1, a: 1}
+  visualScaleMultiplier: 1
+  needsRuntimeShadow: 1
+  shadowLocalOffset: {x: 0, y: -0.36}
+  shadowLocalScale: {x: 1.18, y: 0.42}

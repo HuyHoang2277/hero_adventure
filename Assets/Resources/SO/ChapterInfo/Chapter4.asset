@@ -1,0 +1,42 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 191ac1f89ad343c458585fa43ae97f48, type: 3}
+  m_Name: Chapter4
+  m_EditorClassIdentifier: 
+  ChapterID: 4
+  ThemeType: 3
+  ChapterName: DARK CITADEL
+  StoryHook: Storm the Demon King's fortress and claim the royal bounty to save the
+    realm!
+  MapBackgroundResourcePath: StoryMaps/Map_Ch4_Citadel
+  MapBackgroundSprite: {fileID: 0}
+  MapBackgroundTint: {r: 1, g: 1, b: 1, a: 1}
+  CloudSeamColor: {r: 0.36, g: 0.24, b: 0.56, a: 0.96}
+  CloudSeamSpriteOverride: {fileID: 0}
+  NodeNormalizedPositions:
+  - {x: 0.34, y: 0.21}
+  - {x: 0.62, y: 0.42}
+  - {x: 0.37, y: 0.51}
+  - {x: 0.48, y: 0.59}
+  - {x: 0.5, y: 0.68}
+  BattleBackgroundResourcePath: BattleBGs/BattleBG_Ch4_Citadel
+  BattleBackgroundSprite: {fileID: 0}
+  BattleBackgroundTint: {r: 1, g: 1, b: 1, a: 1}
+  AccentColor: {r: 0.8, g: 0.52, b: 1, a: 1}
+  BattleMusicOverride: {fileID: 0}
+  BossMusicOverride: {fileID: 0}
+  Levels:
+  - {fileID: 11400000, guid: f6892e5f8d7a3ef44b2343efe3824b78, type: 2}
+  - {fileID: 11400000, guid: aee2f2d2b336a0d42a5dcc2bd2d74254, type: 2}
+  - {fileID: 11400000, guid: 45ca2d5166e59344ca82a6ef7c826c3b, type: 2}
+  - {fileID: 11400000, guid: efcf3b2412b40ba4ab0c45e3cd5137c2, type: 2}
+  - {fileID: 11400000, guid: dc29914368e041d4396c19b8ae0f69e6, type: 2}

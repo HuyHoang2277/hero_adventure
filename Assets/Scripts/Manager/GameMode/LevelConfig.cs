@@ -5,7 +5,9 @@ using UnityEngine;
 public class LevelConfig : ScriptableObject
 {
     [Header("Level Settings")]
+    public int ChapterID = 1;
     public int LevelID;
+    public string StageDisplayName;
     public bool IsBossLevel;
     public int MaxWaves = 3;
 

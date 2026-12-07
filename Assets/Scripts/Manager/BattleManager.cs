@@ -216,16 +216,19 @@ public class BattleManager : Singleton<BattleManager>
             {
                 Debug.Log("Selected Game Mode: Level");
                 currentStrategy = new LevelModeStrategy();
+                ApplyCurrentChapterBattleVisual();
             }
             else
             {
                 Debug.Log("Selected Game Mode: Endless");
                 currentStrategy = new EndlessModeStrategy();
+                bgScroller?.ResetBiomeVisual();
             }
         }
         else
         {
             currentStrategy = new LevelModeStrategy();
+            bgScroller?.ResetBiomeVisual();
         }
 
         Debug.Log("Initialized Strategy: " + currentStrategy.GetType().Name);
@@ -236,6 +239,40 @@ public class BattleManager : Singleton<BattleManager>
         gameplayUIManager?.UpdateAutoSkillUI(autoCastSkill);
         currentStrategy.Initialize(this);
         StartCoroutine(currentStrategy.OnWaveCleared(this));
+    }
+
+    private void ApplyCurrentChapterBattleVisual()
+    {
+        if (bgScroller == null) return;
+
+        ChapterConfigSO chapter = GameModeManager.Instance != null ? GameModeManager.Instance.CurrentChapterConfig : null;
+        if (chapter == null && GameModeManager.Instance != null && GameModeManager.Instance.CurrentLevelConfig != null)
+        {
+            int targetCh = Mathf.Max(1, GameModeManager.Instance.CurrentLevelConfig.ChapterID);
+            ChapterConfigSO[] allChapters = Resources.LoadAll<ChapterConfigSO>("SO/ChapterInfo");
+            if (allChapters != null)
+            {
+                for (int i = 0; i < allChapters.Length; i++)
+                {
+                    if (allChapters[i] != null && allChapters[i].ChapterID == targetCh)
+                    {
+                        chapter = allChapters[i];
+                        GameModeManager.Instance.SetChapterConfig(chapter);
+                        break;
+                    }
+                }
+            }
+        }
+
+        if (chapter != null)
+        {
+            Sprite bgSprite = chapter.LoadBattleBackgroundSprite();
+            bgScroller.ApplyBiomeVisual(bgSprite, chapter.BattleBackgroundTint);
+        }
+        else
+        {
+            bgScroller.ResetBiomeVisual();
+        }
     }
 
     public void ToggleSkillStance()
@@ -733,7 +770,8 @@ public class BattleManager : Singleton<BattleManager>
     {
         if (!isFirstTurnOfWave && player != null && !player.IsDead())
         {
-            player.DecayShield(shieldTurnDecayRate);
+            float effectiveShieldDecay = Mathf.Clamp01(shieldTurnDecayRate - player.ShieldDecayReduction);
+            player.DecayShield(effectiveShieldDecay);
             player.TickTurnBuffs();
             gameGrid?.TickLockedGems();
         }
@@ -786,7 +824,8 @@ public class BattleManager : Singleton<BattleManager>
             float multiplier;
             if (data.IsExtraBlast)
             {
-                multiplier = extraBlastGemFactor * cascadeFalloff;
+                float blastFactor = extraBlastGemFactor + (currentState != GameState.EnemyTurn && player != null ? player.ExtraBlastBonusFactor : 0f);
+                multiplier = blastFactor * cascadeFalloff;
             }
             else
             {
@@ -905,13 +944,28 @@ public class BattleManager : Singleton<BattleManager>
 
                 if (turnMana > 0f && player != null && !player.IsDead())
                 {
-                    player.AddMana(turnMana * comboMultiplier);
+                    float manaGainMult = 1f + Mathf.Max(0f, player.ManaGainBonusPercent);
+                    player.AddMana(turnMana * comboMultiplier * manaGainMult);
                 }
 
-                // Nội tại trang bị: Match-4+ hồi máu phụ (ví dụ Phoenix Ring)
-                if (maxAnyMatchCount >= 4 && player != null && player.Match4BonusHeal > 0f)
+                // Nội tại trang bị: Match-4+ hồi máu phụ (Royal/Phoenix Ring) & đẩy lùi hồi chiêu Support địch (Frost Vanguard 6pc)
+                if (maxAnyMatchCount >= 4 && player != null)
                 {
-                    player.Heal(player.Match4BonusHeal);
+                    if (player.Match4BonusHeal > 0f)
+                    {
+                        player.Heal(player.Match4BonusHeal);
+                    }
+                    if (player.Match4DelaySupportTurns > 0)
+                    {
+                        for (int i = 0; i < activeEnemies.Count; i++)
+                        {
+                            Enemy e = activeEnemies[i];
+                            if (e != null && !e.IsDead() && e != currentActingEnemy)
+                            {
+                                e.DelaySupportCooldown(player.Match4DelaySupportTurns);
+                            }
+                        }
+                    }
                 }
 
                 bool willCastSkill = autoCastSkill && player != null && !player.IsDead() && player.IsManaFull;
@@ -951,7 +1005,8 @@ public class BattleManager : Singleton<BattleManager>
                         bool allowOverkillCleave = turnDamageGroupCount >= 2 || maxDamageMatchCount >= 4;
                         if (allowOverkillCleave && selectedTarget.IsDead() && selectedTarget.LastOverkillDamage >= 1f)
                         {
-                            yield return StartCoroutine(RunOverkillCleave(selectedTarget, overkillCleaveRatio));
+                            float effectiveCleave = Mathf.Clamp(overkillCleaveRatio + (player != null ? player.OverkillCleaveBonusRatio : 0f), 0f, 1f);
+                            yield return StartCoroutine(RunOverkillCleave(selectedTarget, effectiveCleave));
                         }
 
                         yield return new WaitForSeconds(0.22f);
@@ -1015,25 +1070,83 @@ public class BattleManager : Singleton<BattleManager>
 
                         if (skillCaster.IsBoss)
                         {
-                            float bossShield = Mathf.Round(skillCaster.CurrentMaxHealth * bossSkillShieldPercent * 10f) / 10f;
-                            if (bossShield > 0f) skillCaster.AddShield(bossShield);
+                            BossSkillArchetype bossArchetype = skillCaster.BossSkillType;
+                            float skillDmgMult = bossSkillDamageMultiplier;
+                            float skillPierce = enemySunder;
+                            string bannerText = "BOSS SKILL!";
+                            string skillPopupLabel = "BOSS SKILL!";
+                            Color bannerColor = new Color(0.76f, 0.16f, 0.14f, 0.94f);
+                            Color popupColor = new Color(1f, 0.34f, 0.18f, 1f);
 
-                            int locked = gameGrid != null ? gameGrid.ApplyBossLockHazard(bossLockTileCount, bossLockDurationTurns) : 0;
-                            string bannerText = locked > 0
-                                ? $"BOSS SKILL!  SHIELD + {locked} GEMS LOCKED"
-                                : "BOSS SKILL!  IMPACT + SHIELD";
+                            switch (bossArchetype)
+                            {
+                                case BossSkillArchetype.SandstormDrain:
+                                {
+                                    // Ch.2 Boss Sa Mạc: Hút 35 MP + Weaken 25% (2 lượt) + Khóa 2 ô ngọc
+                                    float drained = player.DrainMana(35f, true);
+                                    player.ApplyWeaken(0.25f, 2);
+                                    int locked = gameGrid != null ? gameGrid.ApplyBossLockHazard(bossLockTileCount, bossLockDurationTurns) : 0;
+                                    skillDmgMult = Mathf.Max(bossSkillDamageMultiplier, 1.80f);
+                                    bannerText = drained >= 1f
+                                        ? $"SANDSTORM!  -{Mathf.RoundToInt(drained)} MP · WEAKEN · {locked} LOCKED"
+                                        : $"SANDSTORM!  WEAKEN 2T · {locked} GEMS LOCKED";
+                                    skillPopupLabel = "SANDSTORM!";
+                                    bannerColor = new Color(0.74f, 0.48f, 0.10f, 0.95f);
+                                    popupColor = new Color(0.98f, 0.74f, 0.22f, 1f);
+                                    break;
+                                }
 
-                            gameplayUIManager?.ShowNotificationBanner(
-                                bannerText,
-                                new Color(0.76f, 0.16f, 0.14f, 0.94f),
-                                1.05f);
+                                case BossSkillArchetype.DragonInferno:
+                                {
+                                    // Ch.3 Boss Rồng Lửa: Xuyên 20% Khiên + Khóa 3 ô ngọc + Sát thương nặng 1.90x
+                                    int lockCount = Mathf.Max(3, bossLockTileCount + 1);
+                                    int locked = gameGrid != null ? gameGrid.ApplyBossLockHazard(lockCount, bossLockDurationTurns) : 0;
+                                    skillPierce = Mathf.Clamp(enemySunder + 0.20f, 0f, 0.75f);
+                                    skillDmgMult = Mathf.Max(bossSkillDamageMultiplier + 0.15f, 1.90f);
+                                    bannerText = $"DRAGON INFERNO!  PIERCE 20% · {locked} GEMS LOCKED";
+                                    skillPopupLabel = "INFERNO!";
+                                    bannerColor = new Color(0.82f, 0.20f, 0.08f, 0.95f);
+                                    popupColor = new Color(1f, 0.38f, 0.12f, 1f);
+                                    break;
+                                }
+
+                                case BossSkillArchetype.DemonKingDominion:
+                                {
+                                    // Ch.4 Boss Cuối Quỷ Vương: Khiên + Hút 30 MP + Khóa 3 ô ngọc + Xuyên 25% Khiên + 2.00x DMG
+                                    float bossShield = Mathf.Round(skillCaster.CurrentMaxHealth * bossSkillShieldPercent * 10f) / 10f;
+                                    if (bossShield > 0f) skillCaster.AddShield(bossShield);
+                                    player.DrainMana(30f, true);
+                                    int lockCount = Mathf.Max(3, bossLockTileCount + 1);
+                                    int locked = gameGrid != null ? gameGrid.ApplyBossLockHazard(lockCount, bossLockDurationTurns) : 0;
+                                    skillPierce = Mathf.Clamp(enemySunder + 0.25f, 0f, 0.75f);
+                                    skillDmgMult = Mathf.Max(bossSkillDamageMultiplier + 0.25f, 2.00f);
+                                    bannerText = $"DEMON DOMINION!  SHIELD · DRAIN · {locked} LOCKED";
+                                    skillPopupLabel = "DOMINION!";
+                                    bannerColor = new Color(0.42f, 0.12f, 0.62f, 0.96f);
+                                    popupColor = new Color(0.84f, 0.36f, 1f, 1f);
+                                    break;
+                                }
+
+                                default: // BossSkillArchetype.StoneLock (Ch.1 Golem)
+                                {
+                                    float bossShield = Mathf.Round(skillCaster.CurrentMaxHealth * bossSkillShieldPercent * 10f) / 10f;
+                                    if (bossShield > 0f) skillCaster.AddShield(bossShield);
+                                    int locked = gameGrid != null ? gameGrid.ApplyBossLockHazard(bossLockTileCount, bossLockDurationTurns) : 0;
+                                    bannerText = locked > 0
+                                        ? $"BOSS SKILL!  SHIELD + {locked} GEMS LOCKED"
+                                        : "BOSS SKILL!  IMPACT + SHIELD";
+                                    break;
+                                }
+                            }
+
+                            gameplayUIManager?.ShowNotificationBanner(bannerText, bannerColor, 1.15f);
 
                             yield return StartCoroutine(skillCaster.PerformSkillAttackSequence(
                                 player,
-                                bossSkillDamageMultiplier,
-                                "BOSS SKILL!",
-                                new Color(1f, 0.34f, 0.18f, 1f),
-                                enemySunder,
+                                skillDmgMult,
+                                skillPopupLabel,
+                                popupColor,
+                                skillPierce,
                                 shieldBreakBonusDamageRatio,
                                 shieldBreakWeakenRatio));
                         }
