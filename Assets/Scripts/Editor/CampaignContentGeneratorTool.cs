@@ -38,80 +38,81 @@ public static class CampaignContentGeneratorTool
         CharacterInfoSO orcBase = AssetDatabase.LoadAssetAtPath<CharacterInfoSO>($"{CHAR_SO_DIR}/Orc.asset");
         CharacterInfoSO golemBase = AssetDatabase.LoadAssetAtPath<CharacterInfoSO>($"{CHAR_SO_DIR}/Golem.asset");
 
+        if (slimeBase != null) { slimeBase.maxHealth = 58f; EditorUtility.SetDirty(slimeBase); }
+        if (skeletonBase != null) { skeletonBase.maxHealth = 72f; EditorUtility.SetDirty(skeletonBase); }
+        if (orcBase != null) { orcBase.maxHealth = 104f; EditorUtility.SetDirty(orcBase); }
         if (golemBase != null)
         {
             if (string.IsNullOrEmpty(golemBase.displayName)) golemBase.displayName = "Stone Golem";
             golemBase.bossSkillType = BossSkillArchetype.StoneLock;
+            golemBase.maxHealth = 215f;
+            golemBase.baseShield = 22f;
+            golemBase.baseDamage = 18.5f;
             EditorUtility.SetDirty(golemBase);
         }
 
         // 2. Tạo/cập nhật 12 Enemy/Boss SO cho Chapter 2, 3, 4 (chỉ gán anim/sprite fallback nếu còn null)
         // Chapter 2: Ancient Desert
-        CharacterInfoSO desertSlime = CreateOrUpdateEnemySO("DesertSlime", "Sand Slime", 82f, 4f, 6f, 12f, 7f, 50f,
+        CharacterInfoSO desertSlime = CreateOrUpdateEnemySO("DesertSlime", "Sand Slime", 74f, 4f, 6f, 12f, 7f, 50f,
             BossSkillArchetype.StoneLock, new Color(1.00f, 0.86f, 0.48f, 1f), 1.00f, slimeBase);
-        CharacterInfoSO mummy = CreateOrUpdateEnemySO("Mummy", "Cursed Mummy", 108f, 10f, 7f, 15f, 14f, 55f,
+        CharacterInfoSO mummy = CreateOrUpdateEnemySO("Mummy", "Cursed Mummy", 96f, 10f, 7f, 15f, 14f, 55f,
             BossSkillArchetype.StoneLock, Color.white, 1.00f, skeletonBase);
-        CharacterInfoSO desertRaider = CreateOrUpdateEnemySO("DesertRaider", "Desert Raider", 152f, 14f, 9f, 19f, 12f, 55f,
-            BossSkillArchetype.StoneLock, new Color(0.98f, 0.72f, 0.42f, 1f), 1.00f, orcBase);
-        CharacterInfoSO desertBoss = CreateOrUpdateEnemySO("DesertBoss", "Desert Overlord", 310f, 36f, 10f, 23f, 12f, 60f,
-            BossSkillArchetype.SandstormDrain, new Color(1.00f, 0.78f, 0.36f, 1f), 1.08f, golemBase);
+        CharacterInfoSO desertRaider = CreateOrUpdateEnemySO("DesertRaider", "Desert Gorgon", 134f, 14f, 9f, 19f, 12f, 55f,
+            BossSkillArchetype.StoneLock, Color.white, 1.00f, orcBase);
+        CharacterInfoSO desertBoss = CreateOrUpdateEnemySO("DesertBoss", "Desert Overlord", 285f, 36f, 10f, 23f, 12f, 60f,
+            BossSkillArchetype.SandstormDrain, Color.white, 1.00f, golemBase);
 
         // Chapter 3: Volcanic Peak
-        CharacterInfoSO lavaSlime = CreateOrUpdateEnemySO("LavaSlime", "Magma Slime", 96f, 6f, 7f, 14f, 10f, 55f,
-            BossSkillArchetype.StoneLock, new Color(1.00f, 0.48f, 0.24f, 1f), 1.00f, slimeBase);
-        CharacterInfoSO emberSkeleton = CreateOrUpdateEnemySO("EmberSkeleton", "Ember Skeleton", 126f, 12f, 8f, 17f, 16f, 60f,
-            BossSkillArchetype.StoneLock, new Color(1.00f, 0.50f, 0.34f, 1f), 1.00f, skeletonBase);
-        CharacterInfoSO lavaOrc = CreateOrUpdateEnemySO("LavaOrc", "Volcanic Brute", 172f, 18f, 10f, 21f, 13f, 60f,
-            BossSkillArchetype.StoneLock, new Color(1.00f, 0.42f, 0.26f, 1f), 1.02f, orcBase);
-        CharacterInfoSO crimsonDragon = CreateOrUpdateEnemySO("CrimsonDragonBoss", "Crimson Dragon", 350f, 42f, 11f, 25f, 14f, 65f,
-            BossSkillArchetype.DragonInferno, new Color(1.00f, 0.30f, 0.18f, 1f), 1.18f, golemBase);
+        CharacterInfoSO lavaSlime = CreateOrUpdateEnemySO("LavaSlime", "Hell Hound", 88f, 6f, 7f, 14f, 10f, 55f,
+            BossSkillArchetype.StoneLock, Color.white, 1.00f, slimeBase);
+        CharacterInfoSO emberSkeleton = CreateOrUpdateEnemySO("EmberSkeleton", "Ember Skull", 112f, 12f, 8f, 17f, 16f, 60f,
+            BossSkillArchetype.StoneLock, Color.white, 1.00f, skeletonBase);
+        CharacterInfoSO lavaOrc = CreateOrUpdateEnemySO("LavaOrc", "Magma Fiend", 152f, 18f, 10f, 21f, 13f, 60f,
+            BossSkillArchetype.StoneLock, Color.white, 1.00f, orcBase);
+        CharacterInfoSO crimsonDragon = CreateOrUpdateEnemySO("CrimsonDragonBoss", "Crimson Dragon", 340f, 42f, 11f, 25f, 14f, 65f,
+            BossSkillArchetype.DragonInferno, Color.white, 1.00f, golemBase);
 
         // Chapter 4: Dark Citadel
-        CharacterInfoSO darkSkeleton = CreateOrUpdateEnemySO("DarkSkeleton", "Dread Knight", 118f, 12f, 9f, 16f, 18f, 60f,
-            BossSkillArchetype.StoneLock, new Color(0.76f, 0.56f, 1.00f, 1f), 1.00f, skeletonBase);
-        CharacterInfoSO shadowOrc = CreateOrUpdateEnemySO("ShadowOrc", "Shadow Executioner", 185f, 22f, 11f, 22f, 14f, 65f,
-            BossSkillArchetype.StoneLock, new Color(0.66f, 0.48f, 0.96f, 1f), 1.04f, orcBase);
-        CharacterInfoSO citadelGuard = CreateOrUpdateEnemySO("CitadelGuard", "Citadel Warden", 220f, 30f, 12f, 23f, 12f, 65f,
-            BossSkillArchetype.StoneLock, new Color(0.72f, 0.62f, 0.94f, 1f), 0.94f, golemBase);
-        CharacterInfoSO demonKing = CreateOrUpdateEnemySO("DemonKingBoss", "Demon King", 395f, 50f, 12f, 27f, 16f, 70f,
-            BossSkillArchetype.DemonKingDominion, new Color(0.84f, 0.28f, 0.98f, 1f), 1.24f, golemBase);
+        CharacterInfoSO darkSkeleton = CreateOrUpdateEnemySO("DarkSkeleton", "Citadel Wraith", 106f, 12f, 9f, 16f, 18f, 60f,
+            BossSkillArchetype.StoneLock, Color.white, 1.00f, skeletonBase);
+        CharacterInfoSO shadowOrc = CreateOrUpdateEnemySO("ShadowOrc", "Shadow Gorgon", 162f, 22f, 11f, 22f, 14f, 65f,
+            BossSkillArchetype.StoneLock, Color.white, 1.00f, orcBase);
+        CharacterInfoSO citadelGuard = CreateOrUpdateEnemySO("CitadelGuard", "Abyssal Nightmare", 192f, 30f, 12f, 23f, 12f, 65f,
+            BossSkillArchetype.StoneLock, Color.white, 1.00f, golemBase);
+        CharacterInfoSO demonKing = CreateOrUpdateEnemySO("DemonKingBoss", "Demon King", 375f, 50f, 12f, 27f, 16f, 70f,
+            BossSkillArchetype.DemonKingDominion, Color.white, 1.00f, golemBase);
 
-        // 3. Cập nhật ChapterID cho Level 1..5 gốc (KHÔNG thay đổi cân bằng cũ của Ch.1)
+        // 3. Đồng bộ Chapter 1 (Level 1..5 — mở mượt tường L3-L5, sửa thưởng tụt L3 & đồng bộ đường EXP/Gold)
         LevelConfig[] ch1Levels = new LevelConfig[5];
-        for (int i = 1; i <= 5; i++)
-        {
-            LevelConfig lv = AssetDatabase.LoadAssetAtPath<LevelConfig>($"{LEVEL_SO_DIR}/Level{i}.asset");
-            if (lv != null)
-            {
-                lv.ChapterID = 1;
-                EditorUtility.SetDirty(lv);
-                ch1Levels[i - 1] = lv;
-            }
-        }
+        ch1Levels[0] = CreateOrUpdateLevelSO(1,  1, false, 2, 1.00f, 0.05f,  60,  2,  110, new List<CharacterInfoSO> { slimeBase }, null, 30f, 60f);
+        ch1Levels[1] = CreateOrUpdateLevelSO(2,  1, false, 2, 1.05f, 0.05f,  90,  3,  140, new List<CharacterInfoSO> { skeletonBase, slimeBase }, null, 35f, 65f);
+        ch1Levels[2] = CreateOrUpdateLevelSO(3,  1, false, 3, 1.00f, 0.04f, 120,  5,  175, new List<CharacterInfoSO> { slimeBase, skeletonBase, orcBase }, null);
+        ch1Levels[3] = CreateOrUpdateLevelSO(4,  1, false, 3, 1.12f, 0.05f, 150,  8,  210, new List<CharacterInfoSO> { orcBase, skeletonBase }, null);
+        ch1Levels[4] = CreateOrUpdateLevelSO(5,  1, true,  3, 1.18f, 0.05f, 240, 12,  330, new List<CharacterInfoSO> { orcBase, skeletonBase }, golemBase, 35f, 60f);
 
         // 4. Tạo/cập nhật Level 6..10 (Chapter 2 – Ancient Desert)
         LevelConfig[] ch2Levels = new LevelConfig[5];
-        ch2Levels[0] = CreateOrUpdateLevelSO(6,  2, false, 3, 1.38f, 0.06f, 130, 8,  210, new List<CharacterInfoSO> { desertSlime, mummy }, null);
-        ch2Levels[1] = CreateOrUpdateLevelSO(7,  2, false, 3, 1.46f, 0.06f, 155, 9,  230, new List<CharacterInfoSO> { desertSlime, mummy, desertRaider }, null);
-        ch2Levels[2] = CreateOrUpdateLevelSO(8,  2, false, 3, 1.54f, 0.07f, 180, 10, 260, new List<CharacterInfoSO> { mummy, desertRaider }, null);
-        ch2Levels[3] = CreateOrUpdateLevelSO(9,  2, false, 3, 1.62f, 0.07f, 210, 12, 290, new List<CharacterInfoSO> { mummy, desertRaider }, null);
-        ch2Levels[4] = CreateOrUpdateLevelSO(10, 2, true,  3, 1.68f, 0.08f, 320, 16, 400, new List<CharacterInfoSO> { mummy, desertRaider }, desertBoss);
+        ch2Levels[0] = CreateOrUpdateLevelSO(6,  2, false, 3, 1.38f, 0.06f, 180,  8,  380, new List<CharacterInfoSO> { desertSlime, mummy }, null);
+        ch2Levels[1] = CreateOrUpdateLevelSO(7,  2, false, 3, 1.46f, 0.06f, 210,  9,  440, new List<CharacterInfoSO> { desertSlime, mummy, desertRaider }, null);
+        ch2Levels[2] = CreateOrUpdateLevelSO(8,  2, false, 3, 1.54f, 0.06f, 240, 10,  500, new List<CharacterInfoSO> { mummy, desertRaider }, null);
+        ch2Levels[3] = CreateOrUpdateLevelSO(9,  2, false, 3, 1.62f, 0.07f, 280, 12,  560, new List<CharacterInfoSO> { mummy, desertRaider }, null);
+        ch2Levels[4] = CreateOrUpdateLevelSO(10, 2, true,  3, 1.68f, 0.07f, 420, 16,  720, new List<CharacterInfoSO> { mummy, desertRaider }, desertBoss, 35f, 60f);
 
         // 5. Tạo/cập nhật Level 11..15 (Chapter 3 – Volcanic Peak)
         LevelConfig[] ch3Levels = new LevelConfig[5];
-        ch3Levels[0] = CreateOrUpdateLevelSO(11, 3, false, 3, 1.88f, 0.07f, 230, 11, 320, new List<CharacterInfoSO> { lavaSlime, emberSkeleton }, null);
-        ch3Levels[1] = CreateOrUpdateLevelSO(12, 3, false, 3, 2.00f, 0.07f, 260, 12, 350, new List<CharacterInfoSO> { lavaSlime, emberSkeleton, lavaOrc }, null);
-        ch3Levels[2] = CreateOrUpdateLevelSO(13, 3, false, 3, 2.12f, 0.08f, 290, 14, 380, new List<CharacterInfoSO> { emberSkeleton, lavaOrc }, null);
-        ch3Levels[3] = CreateOrUpdateLevelSO(14, 3, false, 3, 2.24f, 0.08f, 330, 15, 420, new List<CharacterInfoSO> { emberSkeleton, lavaOrc }, null);
-        ch3Levels[4] = CreateOrUpdateLevelSO(15, 3, true,  3, 2.36f, 0.09f, 460, 22, 560, new List<CharacterInfoSO> { emberSkeleton, lavaOrc }, crimsonDragon);
+        ch3Levels[0] = CreateOrUpdateLevelSO(11, 3, false, 3, 1.92f, 0.07f, 310, 11,  680, new List<CharacterInfoSO> { lavaSlime, emberSkeleton }, null);
+        ch3Levels[1] = CreateOrUpdateLevelSO(12, 3, false, 3, 2.02f, 0.07f, 350, 12,  760, new List<CharacterInfoSO> { lavaSlime, emberSkeleton, lavaOrc }, null);
+        ch3Levels[2] = CreateOrUpdateLevelSO(13, 3, false, 3, 2.12f, 0.07f, 390, 14,  840, new List<CharacterInfoSO> { emberSkeleton, lavaOrc }, null);
+        ch3Levels[3] = CreateOrUpdateLevelSO(14, 3, false, 3, 2.22f, 0.08f, 440, 15,  920, new List<CharacterInfoSO> { emberSkeleton, lavaOrc }, null);
+        ch3Levels[4] = CreateOrUpdateLevelSO(15, 3, true,  3, 2.34f, 0.08f, 600, 22, 1100, new List<CharacterInfoSO> { emberSkeleton, lavaOrc }, crimsonDragon, 35f, 60f);
 
         // 6. Tạo/cập nhật Level 16..20 (Chapter 4 – Dark Citadel)
         LevelConfig[] ch4Levels = new LevelConfig[5];
-        ch4Levels[0] = CreateOrUpdateLevelSO(16, 4, false, 3, 2.24f, 0.08f, 360, 14, 460, new List<CharacterInfoSO> { darkSkeleton, shadowOrc }, null);
-        ch4Levels[1] = CreateOrUpdateLevelSO(17, 4, false, 3, 2.36f, 0.08f, 400, 16, 500, new List<CharacterInfoSO> { darkSkeleton, shadowOrc, citadelGuard }, null);
-        ch4Levels[2] = CreateOrUpdateLevelSO(18, 4, false, 3, 2.48f, 0.09f, 440, 18, 550, new List<CharacterInfoSO> { shadowOrc, citadelGuard }, null);
-        ch4Levels[3] = CreateOrUpdateLevelSO(19, 4, false, 3, 2.58f, 0.09f, 490, 20, 600, new List<CharacterInfoSO> { shadowOrc, citadelGuard }, null);
-        ch4Levels[4] = CreateOrUpdateLevelSO(20, 4, true,  3, 2.66f, 0.10f, 700, 35, 850, new List<CharacterInfoSO> { shadowOrc, citadelGuard }, demonKing);
+        ch4Levels[0] = CreateOrUpdateLevelSO(16, 4, false, 3, 2.24f, 0.08f, 480, 14,  960, new List<CharacterInfoSO> { darkSkeleton, shadowOrc }, null);
+        ch4Levels[1] = CreateOrUpdateLevelSO(17, 4, false, 3, 2.34f, 0.08f, 530, 16, 1060, new List<CharacterInfoSO> { darkSkeleton, shadowOrc, citadelGuard }, null);
+        ch4Levels[2] = CreateOrUpdateLevelSO(18, 4, false, 3, 2.44f, 0.08f, 580, 18, 1160, new List<CharacterInfoSO> { shadowOrc, citadelGuard }, null);
+        ch4Levels[3] = CreateOrUpdateLevelSO(19, 4, false, 3, 2.54f, 0.08f, 640, 20, 1260, new List<CharacterInfoSO> { shadowOrc, citadelGuard }, null);
+        ch4Levels[4] = CreateOrUpdateLevelSO(20, 4, true,  3, 2.64f, 0.09f, 900, 35, 1600, new List<CharacterInfoSO> { shadowOrc, citadelGuard }, demonKing, 35f, 60f);
 
         // 7. Tạo/cập nhật Chapter1..4.asset với tọa độ đường mòn chữ S khớp chính xác ảnh bản đồ
         CreateOrUpdateChapterSO(
@@ -359,7 +360,9 @@ public static class CampaignContentGeneratorTool
         int diamond,
         int exp,
         List<CharacterInfoSO> enemies,
-        CharacterInfoSO boss)
+        CharacterInfoSO boss,
+        float twoStarHp = 40f,
+        float threeStarHp = 70f)
     {
         string path = $"{LEVEL_SO_DIR}/Level{levelId}.asset";
         LevelConfig cfg = AssetDatabase.LoadAssetAtPath<LevelConfig>(path);
@@ -373,9 +376,9 @@ public static class CampaignContentGeneratorTool
         cfg.LevelID = levelId;
         cfg.IsBossLevel = isBoss;
         cfg.MaxWaves = maxWaves;
-        cfg.twoStarHPThreshold = 40f;
-        cfg.threeStarHPThreshold = 70f;
-        cfg.starConditionTexts = new string[] { "Win level", "HP > 40%", "HP > 70%" };
+        cfg.twoStarHPThreshold = twoStarHp;
+        cfg.threeStarHPThreshold = threeStarHp;
+        cfg.starConditionTexts = new string[] { "Win level", $"HP > {Mathf.RoundToInt(twoStarHp)}%", $"HP > {Mathf.RoundToInt(threeStarHp)}%" };
         cfg.levelDifficultyMultiplier = diffMult;
         cfg.waveScalingIncrement = waveInc;
         cfg.PossibleEnemies = enemies;

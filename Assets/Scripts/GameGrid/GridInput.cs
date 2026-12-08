@@ -28,7 +28,14 @@ public class GridInput : MonoBehaviour
 
     private void HandleInput()
     {
-        // Don't accept input if not player turn or if grid is animating/processing
+        // Don't accept input while Story Dialogue or Dev Test panel is open
+        if (StoryDialogueOverlay.IsPlaying || DevTestMenuOverlay.IsPanelOpen)
+        {
+            ClearIdleHint();
+            DeselectCurrent();
+            return;
+        }
+
         if (BattleManager.Instance != null && BattleManager.Instance.CurrentState != GameState.PlayerTurn)
         {
             ClearIdleHint();

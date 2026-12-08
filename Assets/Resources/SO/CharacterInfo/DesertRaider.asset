@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   displayName: Desert Gorgon
   bossSkillType: 0
-  maxHealth: 152
+  maxHealth: 134
   baseShield: 14
   baseBlockRate: 9
   baseDamage: 19

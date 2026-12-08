@@ -69,6 +69,28 @@ public class Player : BaseCharacter
         ObserverManager<EventID>.PostEvent(EventID.OnUpdatePlayerStats, this);
     }
 
+    public override void TakeDamage(
+        float rawDamage,
+        bool isCrit,
+        BaseCharacter attacker = null,
+        float shieldPierceRatio = 0f,
+        float shieldBreakBonusRatio = 0.25f,
+        float shieldBreakWeakenRatio = 0.25f)
+    {
+        if (BattleManager.Instance != null && BattleManager.Instance.DevGodMode)
+        {
+            ObserverManager<EventID>.PostEvent(EventID.OnShowDamagePopup, new DamagePopupData
+            {
+                Position = transform.position + Vector3.up * 0.9f,
+                PopupType = FloatingPopupType.Dodge,
+                CustomText = "GOD!"
+            });
+            return;
+        }
+
+        base.TakeDamage(rawDamage, isCrit, attacker, shieldPierceRatio, shieldBreakBonusRatio, shieldBreakWeakenRatio);
+    }
+
     protected override void Die()
     {
         if (worldHUD != null) worldHUD.SetVisible(false);

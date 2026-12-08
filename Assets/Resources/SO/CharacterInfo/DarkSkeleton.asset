@@ -12,19 +12,19 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f5d7c8093ca04a54e8868385ec2de9fb, type: 3}
   m_Name: DarkSkeleton
   m_EditorClassIdentifier: 
-  displayName: Dread Knight
+  displayName: Citadel Wraith
   bossSkillType: 0
-  maxHealth: 118
+  maxHealth: 106
   baseShield: 12
   baseBlockRate: 9
   baseDamage: 16
   baseCritRate: 18
   baseCritDamage: 60
-  characterAnim: {fileID: 9100000, guid: 8c8cb47de1694bd4cbe24a2e96d269f7, type: 2}
-  defaultCharacterSprite: {fileID: 1880692568, guid: 0e09da2ba9e607449abc8370975886e7, type: 3}
-  portraitSprite: {fileID: 0}
-  spriteTint: {r: 0.76, g: 0.56, b: 1, a: 1}
+  characterAnim: {fileID: 9100000, guid: 0ba978e00ba404a45add1cf2c93b795c, type: 2}
+  defaultCharacterSprite: {fileID: -1338291409, guid: 18a9a4a15e9002c4193a2d741dcf36a8, type: 3}
+  portraitSprite: {fileID: -1338291409, guid: 18a9a4a15e9002c4193a2d741dcf36a8, type: 3}
+  spriteTint: {r: 1, g: 1, b: 1, a: 1}
   visualScaleMultiplier: 1
-  needsRuntimeShadow: 0
-  shadowLocalOffset: {x: 0, y: -0.37}
-  shadowLocalScale: {x: 0.76, y: 0.24}
+  needsRuntimeShadow: 1
+  shadowLocalOffset: {x: 0, y: -0.36}
+  shadowLocalScale: {x: 0.68, y: 0.24}

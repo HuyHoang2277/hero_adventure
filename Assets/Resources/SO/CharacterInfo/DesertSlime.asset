@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   displayName: Sand Slime
   bossSkillType: 0
-  maxHealth: 82
+  maxHealth: 74
   baseShield: 4
   baseBlockRate: 6
   baseDamage: 12

@@ -24,11 +24,11 @@ MonoBehaviour:
   - HP > 40%
   - HP > 70%
   levelDifficultyMultiplier: 1.54
-  waveScalingIncrement: 0.07
+  waveScalingIncrement: 0.06
   PossibleEnemies:
   - {fileID: 11400000, guid: a028ce522ca167443876e16a5fdb33ba, type: 2}
   - {fileID: 11400000, guid: d4bac987e6f82804e957769c4a31c4e5, type: 2}
   BossEnemy: {fileID: 0}
-  GoldReward: 180
+  GoldReward: 240
   DiamondReward: 10
-  ExpReward: 260
+  ExpReward: 500

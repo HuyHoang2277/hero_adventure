@@ -14,6 +14,31 @@ public class DataManager : Singleton<DataManager>
         GameData.Load();
     }
 
+    public void ResetAllProgress(bool preserveAudioSettings = true)
+    {
+        float prevMusic = GameData != null ? GameData.MusicVolume : 0.5f;
+        float prevSound = GameData != null ? GameData.SoundVolume : 0.5f;
+        bool prevVib = GameData != null ? GameData.Vibration : true;
+
+        SaveGameManager.DeleteAllSave();
+        PlayerPrefs.DeleteKey("HeroAdventure_LastAnimatedChapter");
+        PlayerPrefs.Save();
+
+        SecureGameData fresh = new SecureGameData();
+        if (preserveAudioSettings)
+        {
+            fresh.MusicVolume = prevMusic;
+            fresh.SoundVolume = prevSound;
+            fresh.Vibration = prevVib;
+        }
+        fresh.EnsureInstanceBagMigratedAndValid();
+        fresh.Save();
+
+        GameData = fresh;
+        ObserverManager<EventID>.PostEvent(EventID.OnResourcesChanged);
+        ObserverManager<EventID>.PostEvent(EventID.OnMetaProgressionChanged);
+    }
+
     private void OnApplicationQuit()
     {
         GameData.Save();
@@ -65,6 +90,15 @@ public class SecureGameData
     [SerializeField] private int _nextEquipmentUid = 1;
     [SerializeField] private bool _migratedToInstanceBag = false;
     [SerializeField] private int _diamondChestPity = 0;
+    [SerializeField] private int _seenStoryFlags = 0;
+
+    public const int STORY_FLAG_PROLOGUE = 0;
+    public const int STORY_FLAG_BOSS_L05 = 1;
+    public const int STORY_FLAG_BOSS_L10 = 2;
+    public const int STORY_FLAG_BOSS_L15 = 3;
+    public const int STORY_FLAG_BOSS_L20 = 4;
+    public const int STORY_FLAG_EPILOGUE = 5;
+    public const int STORY_FLAG_TUTORIAL_L01 = 6;
 
     public const int TALENT_COUNT = 3;
     public const int EQUIPMENT_COUNT = 24;
@@ -126,6 +160,7 @@ public class SecureGameData
     public int MaxUnlockedLevel { get => _maxUnlockedLevel; set => _maxUnlockedLevel = value; }
     public int BestEndlessRound { get => _bestEndlessRound; set => _bestEndlessRound = value; }
     public int DiamondChestPity { get => _diamondChestPity; set => _diamondChestPity = Mathf.Max(0, value); }
+    public int SeenStoryFlags { get => _seenStoryFlags; set => _seenStoryFlags = value; }
 
     public int BagCount => _inventoryItems != null ? _inventoryItems.Count : 0;
     public int FreeBagSlots => Mathf.Max(0, MAX_BAG_CAPACITY - BagCount);
@@ -192,6 +227,7 @@ public class SecureGameData
         this._nextEquipmentUid = Mathf.Max(1, other._nextEquipmentUid);
         this._migratedToInstanceBag = other._migratedToInstanceBag;
         this._diamondChestPity = Mathf.Max(0, other._diamondChestPity);
+        this._seenStoryFlags = other._seenStoryFlags;
 
         EnsureInstanceBagMigratedAndValid();
     }
@@ -297,7 +333,11 @@ public class SecureGameData
             _starterGearGranted = true;
             if (_inventoryItems.Count == 0)
             {
-                AddEquipmentInstance(0, 1, saveAndNotify: false);
+                int starterUid = AddEquipmentInstance(0, 1, saveAndNotify: false);
+                if (starterUid > 0 && _equippedInstanceUids != null && _equippedInstanceUids.Length > 0 && _equippedInstanceUids[0] < 0)
+                {
+                    _equippedInstanceUids[0] = starterUid;
+                }
             }
         }
     }
@@ -353,7 +393,6 @@ public class SecureGameData
             _currentExp -= maxExpForCurrentLevel;
             _playerLevel++;
             maxExpForCurrentLevel = _playerLevel * 100;
-            Debug.Log($"Level Up! Current Level: {_playerLevel}");
         }
 
         ObserverManager<EventID>.PostEvent(EventID.OnResourcesChanged);
@@ -557,6 +596,21 @@ public class SecureGameData
             count++;
         }
         return count;
+    }
+
+    public bool HasSeenStoryFlag(int bitIndex)
+    {
+        if (bitIndex < 0 || bitIndex >= 31) return false;
+        return (_seenStoryFlags & (1 << bitIndex)) != 0;
+    }
+
+    public void MarkStoryFlagSeen(int bitIndex, bool save = true)
+    {
+        if (bitIndex < 0 || bitIndex >= 31) return;
+        int next = _seenStoryFlags | (1 << bitIndex);
+        if (next == _seenStoryFlags) return;
+        _seenStoryFlags = next;
+        if (save) Save();
     }
 
     public bool IsRewardClaimed(int milestoneIndex)

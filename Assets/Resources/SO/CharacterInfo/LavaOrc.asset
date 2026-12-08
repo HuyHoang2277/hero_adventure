@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   displayName: Magma Fiend
   bossSkillType: 0
-  maxHealth: 172
+  maxHealth: 152
   baseShield: 18
   baseBlockRate: 10
   baseDamage: 21

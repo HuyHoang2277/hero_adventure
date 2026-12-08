@@ -53,11 +53,6 @@ public class SettingsManager : Singleton<SettingsManager>
             #if !UNITY_EDITOR
             Vibration.VibratePop();
             #endif
-            Debug.Log("Vibration ON");
-        }
-        else
-        {
-            Debug.Log("Vibration OFF");
         }
         
         DataManager.Instance.GameData.Save();

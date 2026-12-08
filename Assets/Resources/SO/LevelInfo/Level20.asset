@@ -17,18 +17,18 @@ MonoBehaviour:
   StageDisplayName: 
   IsBossLevel: 1
   MaxWaves: 3
-  twoStarHPThreshold: 40
-  threeStarHPThreshold: 70
+  twoStarHPThreshold: 35
+  threeStarHPThreshold: 60
   starConditionTexts:
   - Win level
-  - HP > 40%
-  - HP > 70%
-  levelDifficultyMultiplier: 2.66
-  waveScalingIncrement: 0.1
+  - HP > 35%
+  - HP > 60%
+  levelDifficultyMultiplier: 2.64
+  waveScalingIncrement: 0.09
   PossibleEnemies:
   - {fileID: 11400000, guid: d0cecf247a730994c9455bd61943153c, type: 2}
   - {fileID: 11400000, guid: 813ba51a8acbc9e4281e35755753f3ce, type: 2}
   BossEnemy: {fileID: 11400000, guid: fab3ba390a8650a49853d5ab88379601, type: 2}
-  GoldReward: 700
+  GoldReward: 900
   DiamondReward: 35
-  ExpReward: 850
+  ExpReward: 1600

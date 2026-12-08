@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   displayName: Ember Skull
   bossSkillType: 0
-  maxHealth: 126
+  maxHealth: 112
   baseShield: 12
   baseBlockRate: 8
   baseDamage: 17

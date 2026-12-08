@@ -153,6 +153,7 @@ public static class CombatSimulator
         public float LastOverkill = 0f;
         public int WeakenTurns = 0;
         public float WeakenRatio = 0f;
+        public bool Phase2Active = false;
         public readonly List<SimTimedBuff> Buffs = new List<SimTimedBuff>();
 
         public bool IsDead => Hp <= 0f;
@@ -235,6 +236,7 @@ public static class CombatSimulator
         public float RollAttackDamage(float multiplier, System.Random rng)
         {
             float dmg = BaseDamage;
+            if (Phase2Active) dmg *= 1.15f;
             if (WeakenTurns > 0 && WeakenRatio > 0f) dmg *= (1f - WeakenRatio);
             if ((float)(rng.NextDouble() * 100.0) <= CurCritRate)
             {
@@ -655,6 +657,18 @@ public static class CombatSimulator
                     }
                 }
             }
+
+            // Kiểm tra chuyển Phase 2 Quỷ Vương (<= 50% HP, 1 lần/trận): +15% ATK, +15% Khiên, rải 3 Ngọc Nguyền Hồn
+            for (int i = 0; i < targets.Count; i++)
+            {
+                SimUnit b = targets[i];
+                if (!b.IsDead && b.IsBoss && b.BossSkillType == BossSkillArchetype.DemonKingDominion && !b.Phase2Active && b.Hp <= b.MaxHp * 0.50f)
+                {
+                    b.Phase2Active = true;
+                    b.AddShield(b.MaxHp * 0.15f);
+                    ResolveSimSoulCorruptWave(b, actor, 3, rng);
+                }
+            }
             return null;
         }
         else
@@ -704,10 +718,10 @@ public static class CombatSimulator
                             break;
                         }
                         case BossSkillArchetype.DemonKingDominion:
-                            skillCaster.AddShield(skillCaster.MaxHp * cfg.BossSkillShieldPercent);
-                            target.Mana = Math.Max(0f, target.Mana - 30f);
-                            skillPierce = Math.Min(0.75f, enemySunder + 0.25f);
-                            skillDmgMult = Math.Max(cfg.BossSkillDamageMultiplier + 0.25f, 2.00f);
+                            // Ch.4 Boss Cuối Quỷ Vương: Phun Lửa Hồn Xanh 1.75x (xuyên 20% Khiên) + Nguyền Hồn 4 ô (Hút Hồn cuối lượt vs Thanh Tẩy phản đòn)
+                            skillPierce = Math.Min(0.75f, enemySunder + 0.20f);
+                            skillDmgMult = Math.Max(cfg.BossSkillDamageMultiplier, 1.75f);
+                            ResolveSimSoulCorruptWave(skillCaster, target, 4, rng);
                             break;
                         default:
                         {
@@ -757,6 +771,56 @@ public static class CombatSimulator
             }
 
             return skillCaster;
+        }
+    }
+
+    private static void ResolveSimSoulCorruptWave(SimUnit demon, SimUnit player, int count, System.Random rng)
+    {
+        if (demon == null || demon.IsDead || player == null || player.IsDead || count <= 0) return;
+
+        // Mô phỏng 2 lượt Ngọc Nguyền Hồn: mỗi lượt người chơi phá ~45% số viên còn lại (Thanh Tẩy), các viên sống sót Hút Hồn cuối lượt
+        int alive = count;
+        for (int turn = 0; turn < 2 && alive > 0 && !demon.IsDead && !player.IsDead; turn++)
+        {
+            int purified = 0;
+            for (int i = 0; i < alive; i++)
+            {
+                if (rng.NextDouble() < 0.45) purified++;
+            }
+            alive -= purified;
+
+            if (purified > 0)
+            {
+                player.AddMana(Math.Min(24f, purified * 8f));
+                float maxShatter = demon.MaxHp * 0.10f;
+                float dealt = 0f;
+                for (int p = 0; p < purified && !demon.IsDead; p++)
+                {
+                    if (demon.Shield > 0.5f)
+                    {
+                        demon.Shield = Math.Max(0f, demon.Shield - demon.MaxHp * 0.06f);
+                    }
+                    else
+                    {
+                        float amt = Math.Min(maxShatter - dealt, Math.Max(6f, demon.MaxHp * 0.025f));
+                        if (amt > 0f) { dealt += amt; demon.TakeDamage(amt, rng, player, 1f, 0f, 0f); }
+                    }
+                }
+            }
+
+            if (alive > 0 && !demon.IsDead && !player.IsDead)
+            {
+                float maxDrain = Math.Max(10f, player.MaxHp * 0.10f);
+                float drained = 0f;
+                int healPct = 0, shdPct = 0;
+                for (int s = 0; s < alive && !player.IsDead; s++)
+                {
+                    float d = Math.Min(maxDrain - drained, Math.Max(5f, player.MaxHp * 0.03f));
+                    if (d > 0f) { drained += d; player.TakeDamage(d, rng, demon, 0.15f, 0f, 0f); }
+                    if (healPct < 7) { int a = Math.Min(2, 7 - healPct); demon.Heal(demon.MaxHp * (a * 0.01f)); healPct += a; }
+                    if (shdPct < 8) { int a = Math.Min(3, 8 - shdPct); demon.AddShield(demon.MaxHp * (a * 0.01f)); shdPct += a; }
+                }
+            }
         }
     }
 

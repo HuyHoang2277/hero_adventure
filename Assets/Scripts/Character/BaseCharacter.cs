@@ -42,6 +42,8 @@ public class BaseCharacter : MonoBehaviour
     protected int weakenTurnsRemaining = 0;
     protected float weakenRatio = 0f;
     protected bool hasCurseFloorVisual = false;
+    protected bool isPhase2Active = false;
+    protected float phase2DamageBonusRatio = 0f;
 
     protected enum BuffStatType
     {
@@ -69,9 +71,12 @@ public class BaseCharacter : MonoBehaviour
     private Transform runtimeCurseFloorAnchor;
     private SpriteRenderer runtimeCurseFloorRing;
     private static Sprite cachedCurseSigilSprite;
+    private Transform runtimePhase2AuraAnchor;
+    private SpriteRenderer runtimePhase2AuraRing;
 
     public float InitialSpawnY => hasRecordedInitialPos ? initialSpawnPosition.y : transform.position.y;
     public CharacterInfoSO BaseStatData => baseStatData;
+    public bool IsPhase2Active => isPhase2Active;
 
     public float CurrentHealth => currentHealth;
     public float CurrentMaxHealth => currentMaxHealth;
@@ -103,6 +108,8 @@ public class BaseCharacter : MonoBehaviour
         weakenTurnsRemaining = 0;
         weakenRatio = 0f;
         hasCurseFloorVisual = false;
+        isPhase2Active = false;
+        phase2DamageBonusRatio = 0f;
         currentMaxHealth = baseStatData.maxHealth;
         currentHealth = currentMaxHealth;
         currentShield = baseStatData.baseShield;
@@ -134,6 +141,7 @@ public class BaseCharacter : MonoBehaviour
 
         UpdateRuntimeGroundShadow();
         UpdateWeakenFloorRing();
+        UpdatePhase2AuraRing();
         SyncOriginalPosition();
 
         if (animator != null)
@@ -511,6 +519,80 @@ public class BaseCharacter : MonoBehaviour
         if (animator != null) animator.SetBool(animParam, false);
     }
 
+    /// <summary>
+    /// Quỷ Vương đứng tại chỗ dang cánh phun Lửa Hồn Xanh tầm xa (animation Breath 11 frame + VFX DemonSoulBreath 5 frame nổ trên Hero).
+    /// </summary>
+    public IEnumerator PerformDemonSoulBreathSkillSequence(
+        BaseCharacter target,
+        float damageMultiplier,
+        string skillTitle,
+        Color burstColor,
+        float shieldPierceRatio = 0f,
+        float shieldBreakBonusRatio = 0.25f,
+        float shieldBreakWeakenRatio = 0.25f)
+    {
+        if (target == null || target.IsDead()) yield break;
+
+        bool isCrit;
+        float rawDamage = CalculateDamage(out isCrit) * damageMultiplier;
+        string animParam = HasAnimatorParameter(GameConstants.AnimParams.IsSkillAttacking)
+            ? GameConstants.AnimParams.IsSkillAttacking
+            : GameConstants.AnimParams.IsCritAttacking;
+
+        if (!string.IsNullOrEmpty(skillTitle))
+        {
+            ObserverManager<EventID>.PostEvent(EventID.OnShowDamagePopup, new DamagePopupData
+            {
+                Position = transform.position + Vector3.up * 1.24f,
+                PopupType = FloatingPopupType.Skill,
+                CustomText = skillTitle
+            });
+        }
+
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.PlayAttackCritSwing();
+        }
+
+        if (animator != null) animator.SetBool(animParam, true);
+        yield return null;
+
+        AnimatorStateInfo stateInfo = animator != null
+            ? (animator.IsInTransition(0) ? animator.GetNextAnimatorStateInfo(0) : animator.GetCurrentAnimatorStateInfo(0))
+            : default;
+        float animLength = Mathf.Max(0.85f, stateInfo.length);
+
+        // Chờ tới nhịp frame 5-6 khi Quỷ Vương mở cánh và bắt đầu phun lửa xanh
+        float windupDelay = Mathf.Min(0.36f, animLength * 0.40f);
+        yield return new WaitForSeconds(windupDelay);
+
+        if (CombatVFXManager.Instance != null)
+        {
+            yield return StartCoroutine(CombatVFXManager.Instance.PlayDemonSoulBreathSequenceRoutine(
+                transform.position,
+                target.transform.position));
+        }
+        else
+        {
+            yield return new WaitForSeconds(0.42f);
+        }
+
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.PlayAttackHit();
+        }
+
+        CombatVFXManager.Instance?.PlaySkillBurst(target.transform.position, burstColor);
+        CombatVFXManager.Instance?.TriggerHitStop(0.072f);
+        CombatVFXManager.Instance?.TriggerHaptic(65);
+
+        target.TakeDamage(rawDamage, true, this, shieldPierceRatio, shieldBreakBonusRatio, shieldBreakWeakenRatio);
+
+        float remainAnim = Mathf.Max(0.06f, animLength - windupDelay - 0.56f);
+        yield return new WaitForSeconds(remainAnim);
+        if (animator != null) animator.SetBool(animParam, false);
+    }
+
     public IEnumerator PerformWhirlwindSkillSequence(
         List<BaseCharacter> targets,
         float damageMultiplier,
@@ -625,6 +707,49 @@ public class BaseCharacter : MonoBehaviour
         UpdateWeakenFloorRing();
     }
 
+    public virtual void ActivatePhase2(float damageBonusRatio = 0.15f)
+    {
+        if (isPhase2Active || IsDead()) return;
+        isPhase2Active = true;
+        phase2DamageBonusRatio = Mathf.Clamp(damageBonusRatio, 0f, 0.50f);
+        UpdatePhase2AuraRing();
+
+        ObserverManager<EventID>.PostEvent(EventID.OnShowDamagePopup, new DamagePopupData
+        {
+            Position = transform.position + Vector3.up * 1.28f,
+            PopupType = FloatingPopupType.Skill,
+            CustomText = "PHASE 2!"
+        });
+        CombatVFXManager.Instance?.PlaySkillBurst(transform.position, new Color(0.32f, 0.94f, 1.00f, 1f));
+        CombatVFXManager.Instance?.TriggerCameraShake(0.28f, 0.16f);
+        BroadcastUIUpdate();
+    }
+
+    public virtual float StripShield(float amount, bool showPopup = true)
+    {
+        if (amount <= 0.01f || currentShield <= 0.01f || IsDead()) return 0f;
+
+        float before = currentShield;
+        currentShield = RoundStat(Mathf.Max(0f, currentShield - amount));
+        float stripped = before - currentShield;
+
+        if (stripped >= 0.5f)
+        {
+            if (showPopup)
+            {
+                ObserverManager<EventID>.PostEvent(EventID.OnShowDamagePopup, new DamagePopupData
+                {
+                    Position = transform.position + Vector3.up * 1.02f,
+                    PopupType = FloatingPopupType.Skill,
+                    CustomText = $"-{Mathf.RoundToInt(stripped)} SHD"
+                });
+            }
+            CombatVFXManager.Instance?.PlayGemBurst(transform.position, new Color(0.45f, 0.96f, 1.00f, 1f), 10);
+            BroadcastUIUpdate();
+        }
+        return stripped;
+    }
+
     protected virtual void Update()
     {
         if (runtimeCurseFloorRing != null && runtimeCurseFloorRing.gameObject.activeInHierarchy)
@@ -635,6 +760,53 @@ public class BaseCharacter : MonoBehaviour
             c.a = pulse;
             runtimeCurseFloorRing.color = c;
         }
+
+        if (runtimePhase2AuraRing != null && runtimePhase2AuraRing.gameObject.activeInHierarchy)
+        {
+            runtimePhase2AuraRing.transform.Rotate(0f, 0f, -64f * Time.deltaTime);
+            float pulse = 0.72f + 0.22f * Mathf.Sin(Time.time * 5.2f);
+            Color c = runtimePhase2AuraRing.color;
+            c.a = pulse;
+            runtimePhase2AuraRing.color = c;
+        }
+    }
+
+    protected void UpdatePhase2AuraRing()
+    {
+        bool show = isPhase2Active && !IsDead();
+        if (!show)
+        {
+            if (runtimePhase2AuraAnchor != null)
+            {
+                runtimePhase2AuraAnchor.gameObject.SetActive(false);
+            }
+            return;
+        }
+
+        if (runtimePhase2AuraAnchor == null)
+        {
+            GameObject anchorObj = new GameObject("Phase2AbyssalAuraAnchor");
+            anchorObj.transform.SetParent(transform, false);
+            anchorObj.transform.localPosition = new Vector3(0f, -0.36f, 0f);
+            anchorObj.transform.localScale = new Vector3(1.68f, 0.56f, 1f);
+            runtimePhase2AuraAnchor = anchorObj.transform;
+
+            GameObject ringObj = new GameObject("Phase2AbyssalAuraSigil");
+            ringObj.transform.SetParent(runtimePhase2AuraAnchor, false);
+            ringObj.transform.localPosition = Vector3.zero;
+            ringObj.transform.localScale = Vector3.one;
+            runtimePhase2AuraRing = ringObj.AddComponent<SpriteRenderer>();
+            runtimePhase2AuraRing.sprite = GetOrCreateCurseSigilSprite();
+            runtimePhase2AuraRing.color = new Color(0.28f, 0.92f, 1.00f, 0.88f);
+        }
+
+        if (spriteRenderer != null && runtimePhase2AuraRing != null)
+        {
+            runtimePhase2AuraRing.sortingLayerID = spriteRenderer.sortingLayerID;
+            runtimePhase2AuraRing.sortingOrder = spriteRenderer.sortingOrder - 1;
+        }
+
+        runtimePhase2AuraAnchor.gameObject.SetActive(true);
     }
 
     protected void UpdateWeakenFloorRing()
@@ -1241,6 +1413,10 @@ public class BaseCharacter : MonoBehaviour
     public virtual float CalculateDamage(out bool isCrit)
     {
         float damageOut = currentDamage;
+        if (isPhase2Active && phase2DamageBonusRatio > 0f)
+        {
+            damageOut *= (1f + phase2DamageBonusRatio);
+        }
         if (weakenTurnsRemaining > 0 && weakenRatio > 0f)
         {
             damageOut *= (1f - weakenRatio);
@@ -1261,7 +1437,10 @@ public class BaseCharacter : MonoBehaviour
     protected virtual void Die()
     {
         hasCurseFloorVisual = false;
+        isPhase2Active = false;
+        phase2DamageBonusRatio = 0f;
         UpdateWeakenFloorRing();
+        UpdatePhase2AuraRing();
         transform.DOKill();
         DestroyOrDespawn();
     }

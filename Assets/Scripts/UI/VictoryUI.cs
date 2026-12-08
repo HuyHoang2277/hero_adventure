@@ -114,6 +114,7 @@ public class VictoryUI : MonoBehaviour
 
     public void Show(Player player = null, List<int> rewardOverrides = null)
     {
+        FirstBattleTutorialOverlay.NotifyLevel1Victory();
         if (AudioManager.Instance != null) AudioManager.Instance.PlaySoundWin();
         _skipRequested = false;
         _isAnimating = true;
@@ -479,7 +480,7 @@ public class VictoryUI : MonoBehaviour
             int currentId = GameModeManager.Instance.CurrentLevelConfig.LevelID;
             if (currentId >= MetaProgressionSystem.TOTAL_CAMPAIGN_LEVELS)
             {
-                GameSceneManager.Instance?.ShowMainMenu();
+                ExitVictoryWithOptionalEpilogue(isLevel: true);
                 return;
             }
 
@@ -503,6 +504,25 @@ public class VictoryUI : MonoBehaviour
         AudioManager.Instance?.PlaySoundButtonClick();
         Time.timeScale = 1f;
         Hide();
+        bool isLevel = GameModeManager.Instance != null && GameModeManager.Instance.CurrentMode == GameModeType.Level;
+        ExitVictoryWithOptionalEpilogue(isLevel);
+    }
+
+    private static void ExitVictoryWithOptionalEpilogue(bool isLevel)
+    {
+        Time.timeScale = 1f;
+        LevelConfig cfg = GameModeManager.Instance?.CurrentLevelConfig;
+        SecureGameData data = DataManager.Instance?.GameData;
+        if (isLevel && cfg != null && cfg.LevelID >= MetaProgressionSystem.TOTAL_CAMPAIGN_LEVELS &&
+            data != null && !data.HasSeenStoryFlag(SecureGameData.STORY_FLAG_EPILOGUE))
+        {
+            StoryDialogueOverlay.PlaySequence(StoryEventId.Epilogue, () =>
+            {
+                GameSceneManager.Instance?.ShowMainMenu();
+            }, markSeen: true);
+            return;
+        }
+
         GameSceneManager.Instance?.ShowMainMenu();
     }
 }

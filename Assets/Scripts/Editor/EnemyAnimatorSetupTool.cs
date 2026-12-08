@@ -88,14 +88,14 @@ public static class EnemyAnimatorSetupTool
                 AutoCenterFrame0PivotX = false,
                 Clips = new ClipSpec[]
                 {
-                    new ClipSpec { FileName = "Idle.png",   StateName = "Idle",        Fps = 10f, Loop = true },
-                    new ClipSpec { FileName = "Walk.png",   StateName = "Walk",        Fps = 12f, Loop = true },
-                    new ClipSpec { FileName = "Attack.png", StateName = "BaseAttack",  Fps = 15f, Loop = false },
-                    new ClipSpec { FileName = "Attack.png", StateName = "CritAttack",  Fps = 18f, Loop = false },
-                    new ClipSpec { FileName = "Cast.png",   StateName = "SkillAttack", Fps = 14f, Loop = false },
-                    new ClipSpec { FileName = "Idle.png",   StateName = "Block",       Fps = 12f, Loop = false, MaxFrames = 3 },
-                    new ClipSpec { FileName = "Hurt.png",   StateName = "Hurt",        Fps = 12f, Loop = false },
-                    new ClipSpec { FileName = "Death.png",  StateName = "Die",         Fps = 12f, Loop = false }
+                    new ClipSpec { FileName = "Idle.png",   StateName = "Idle",        Fps = 6.5f,  Loop = true },
+                    new ClipSpec { FileName = "Walk.png",   StateName = "Walk",        Fps = 8.5f,  Loop = true },
+                    new ClipSpec { FileName = "Attack.png", StateName = "BaseAttack",  Fps = 11.5f, Loop = false },
+                    new ClipSpec { FileName = "Attack.png", StateName = "CritAttack",  Fps = 13f,   Loop = false },
+                    new ClipSpec { FileName = "Cast.png",   StateName = "SkillAttack", Fps = 11f,   Loop = false },
+                    new ClipSpec { FileName = "Idle.png",   StateName = "Block",       Fps = 8f,    Loop = false, MaxFrames = 3 },
+                    new ClipSpec { FileName = "Hurt.png",   StateName = "Hurt",        Fps = 9f,    Loop = false },
+                    new ClipSpec { FileName = "Death.png",  StateName = "Die",         Fps = 9.5f,  Loop = false }
                 },
                 TargetSoName = "DesertBoss",
                 DisplayName = "Desert Overlord",
@@ -104,14 +104,6 @@ public static class EnemyAnimatorSetupTool
                 ShadowOffset = new Vector2(0f, TargetFloorLocalY),
                 ShadowScale = new Vector2(1.18f, 0.42f)
             },
-
-            // Dự phòng sẵn Animator cho Gorgon_3 (cỡ quái thường ~0.92u, không ghi đè Boss Ch.2)
-            CreateGorgonSpec(
-                folderName: "Gorgon_3",
-                targetSoName: null,
-                displayName: "Sand Gorgon",
-                ppu: 92f,
-                shadowScale: new Vector2(0.76f, 0.28f)),
 
             // Chapter 4 – Shadow Orc -> Gorgon_2 (tím đen hắc ám, quái thường ~0.92u)
             CreateGorgonSpec(
@@ -133,14 +125,14 @@ public static class EnemyAnimatorSetupTool
                 AutoCenterFrame0PivotX = false,
                 Clips = new ClipSpec[]
                 {
-                    new ClipSpec { FileName = "Idle.png",   StateName = "Idle",        Fps = 8f,  Loop = true },
-                    new ClipSpec { FileName = "Walk.png",   StateName = "Walk",        Fps = 10f, Loop = true },
-                    new ClipSpec { FileName = "Attack.png", StateName = "BaseAttack",  Fps = 12f, Loop = false },
-                    new ClipSpec { FileName = "Attack.png", StateName = "CritAttack",  Fps = 15f, Loop = false },
-                    new ClipSpec { FileName = "Breath.png", StateName = "SkillAttack", Fps = 10f, Loop = false },
-                    new ClipSpec { FileName = "Idle.png",   StateName = "Block",       Fps = 10f, Loop = false, MaxFrames = 3 },
-                    new ClipSpec { FileName = "Hurt.png",   StateName = "Hurt",        Fps = 12f, Loop = false },
-                    new ClipSpec { FileName = "Death.png",  StateName = "Die",         Fps = 12f, Loop = false }
+                    new ClipSpec { FileName = "Idle.png",   StateName = "Idle",        Fps = 5.5f, Loop = true },
+                    new ClipSpec { FileName = "Walk.png",   StateName = "Walk",        Fps = 7.5f, Loop = true },
+                    new ClipSpec { FileName = "Attack.png", StateName = "BaseAttack",  Fps = 9.5f, Loop = false },
+                    new ClipSpec { FileName = "Attack.png", StateName = "CritAttack",  Fps = 11f,  Loop = false },
+                    new ClipSpec { FileName = "Breath.png", StateName = "SkillAttack", Fps = 8.5f, Loop = false },
+                    new ClipSpec { FileName = "Idle.png",   StateName = "Block",       Fps = 7f,   Loop = false, MaxFrames = 3 },
+                    new ClipSpec { FileName = "Hurt.png",   StateName = "Hurt",        Fps = 9f,   Loop = false },
+                    new ClipSpec { FileName = "Death.png",  StateName = "Die",         Fps = 9f,   Loop = false }
                 },
                 TargetSoName = "CrimsonDragonBoss",
                 DisplayName = "Crimson Dragon",
@@ -162,14 +154,14 @@ public static class EnemyAnimatorSetupTool
                 AutoCenterFrame0PivotX = false,
                 Clips = new ClipSpec[]
                 {
-                    new ClipSpec { FileName = "Idle.png",   StateName = "Idle",        Fps = 9f,  Loop = true },
-                    new ClipSpec { FileName = "Walk.png",   StateName = "Walk",        Fps = 11f, Loop = true },
-                    new ClipSpec { FileName = "Attack.png", StateName = "BaseAttack",  Fps = 10f, Loop = false },
-                    new ClipSpec { FileName = "Burn.png",   StateName = "CritAttack",  Fps = 12f, Loop = false },
-                    new ClipSpec { FileName = "Burn.png",   StateName = "SkillAttack", Fps = 12f, Loop = false },
-                    new ClipSpec { FileName = "Idle.png",   StateName = "Block",       Fps = 10f, Loop = false, MaxFrames = 3 },
-                    new ClipSpec { FileName = "Hurt.png",   StateName = "Hurt",        Fps = 12f, Loop = false },
-                    new ClipSpec { FileName = "Death.png",  StateName = "Die",         Fps = 12f, Loop = false }
+                    new ClipSpec { FileName = "Idle.png",   StateName = "Idle",        Fps = 6f,   Loop = true },
+                    new ClipSpec { FileName = "Walk.png",   StateName = "Walk",        Fps = 8f,   Loop = true },
+                    new ClipSpec { FileName = "Attack.png", StateName = "BaseAttack",  Fps = 7.5f, Loop = false },
+                    new ClipSpec { FileName = "Burn.png",   StateName = "CritAttack",  Fps = 9.5f, Loop = false },
+                    new ClipSpec { FileName = "Burn.png",   StateName = "SkillAttack", Fps = 9.5f, Loop = false },
+                    new ClipSpec { FileName = "Idle.png",   StateName = "Block",       Fps = 7f,   Loop = false, MaxFrames = 3 },
+                    new ClipSpec { FileName = "Hurt.png",   StateName = "Hurt",        Fps = 9f,   Loop = false },
+                    new ClipSpec { FileName = "Death.png",  StateName = "Die",         Fps = 9f,   Loop = false }
                 },
                 TargetSoName = "LavaOrc",
                 DisplayName = "Magma Fiend",
@@ -191,14 +183,14 @@ public static class EnemyAnimatorSetupTool
                 AutoCenterFrame0PivotX = false,
                 Clips = new ClipSpec[]
                 {
-                    new ClipSpec { FileName = "Idle.png",   StateName = "Idle",        Fps = 9f,  Loop = true },
-                    new ClipSpec { FileName = "Walk.png",   StateName = "Walk",        Fps = 12f, Loop = true },
-                    new ClipSpec { FileName = "Attack.png", StateName = "BaseAttack",  Fps = 12f, Loop = false },
-                    new ClipSpec { FileName = "Attack.png", StateName = "CritAttack",  Fps = 15f, Loop = false },
-                    new ClipSpec { FileName = "Attack.png", StateName = "SkillAttack", Fps = 15f, Loop = false },
-                    new ClipSpec { FileName = "Idle.png",   StateName = "Block",       Fps = 10f, Loop = false, MaxFrames = 3 },
-                    new ClipSpec { FileName = "Hurt.png",   StateName = "Hurt",        Fps = 12f, Loop = false },
-                    new ClipSpec { FileName = "Death.png",  StateName = "Die",         Fps = 12f, Loop = false }
+                    new ClipSpec { FileName = "Idle.png",   StateName = "Idle",        Fps = 6f,    Loop = true },
+                    new ClipSpec { FileName = "Walk.png",   StateName = "Walk",        Fps = 8.5f,  Loop = true },
+                    new ClipSpec { FileName = "Attack.png", StateName = "BaseAttack",  Fps = 9.5f,  Loop = false },
+                    new ClipSpec { FileName = "Attack.png", StateName = "CritAttack",  Fps = 11.5f, Loop = false },
+                    new ClipSpec { FileName = "Attack.png", StateName = "SkillAttack", Fps = 11.5f, Loop = false },
+                    new ClipSpec { FileName = "Idle.png",   StateName = "Block",       Fps = 7f,    Loop = false, MaxFrames = 3 },
+                    new ClipSpec { FileName = "Hurt.png",   StateName = "Hurt",        Fps = 9f,    Loop = false },
+                    new ClipSpec { FileName = "Death.png",  StateName = "Die",         Fps = 9f,    Loop = false }
                 },
                 TargetSoName = "LavaSlime",
                 DisplayName = "Hell Hound",
@@ -220,17 +212,104 @@ public static class EnemyAnimatorSetupTool
                 AutoCenterFrame0PivotX = false,
                 Clips = new ClipSpec[]
                 {
-                    new ClipSpec { FileName = "Idle.png",   StateName = "Idle",        Fps = 11f, Loop = true },
-                    new ClipSpec { FileName = "Walk.png",   StateName = "Walk",        Fps = 14f, Loop = true },
-                    new ClipSpec { FileName = "Attack.png", StateName = "BaseAttack",  Fps = 14f, Loop = false },
-                    new ClipSpec { FileName = "Attack.png", StateName = "CritAttack",  Fps = 16f, Loop = false },
-                    new ClipSpec { FileName = "Attack.png", StateName = "SkillAttack", Fps = 16f, Loop = false },
-                    new ClipSpec { FileName = "Idle.png",   StateName = "Block",       Fps = 11f, Loop = false, MaxFrames = 3 },
-                    new ClipSpec { FileName = "Hurt.png",   StateName = "Hurt",        Fps = 12f, Loop = false },
-                    new ClipSpec { FileName = "Death.png",  StateName = "Die",         Fps = 12f, Loop = false }
+                    new ClipSpec { FileName = "Idle.png",   StateName = "Idle",        Fps = 7f,    Loop = true },
+                    new ClipSpec { FileName = "Walk.png",   StateName = "Walk",        Fps = 9.5f,  Loop = true },
+                    new ClipSpec { FileName = "Attack.png", StateName = "BaseAttack",  Fps = 10.5f, Loop = false },
+                    new ClipSpec { FileName = "Attack.png", StateName = "CritAttack",  Fps = 12f,   Loop = false },
+                    new ClipSpec { FileName = "Attack.png", StateName = "SkillAttack", Fps = 12f,   Loop = false },
+                    new ClipSpec { FileName = "Idle.png",   StateName = "Block",       Fps = 8f,    Loop = false, MaxFrames = 3 },
+                    new ClipSpec { FileName = "Hurt.png",   StateName = "Hurt",        Fps = 9f,    Loop = false },
+                    new ClipSpec { FileName = "Death.png",  StateName = "Die",         Fps = 9f,    Loop = false }
                 },
                 TargetSoName = "EmberSkeleton",
                 DisplayName = "Ember Skull",
+                VisualScale = 1.0f,
+                NeedsShadow = true,
+                ShadowOffset = new Vector2(0f, TargetFloorLocalY),
+                ShadowScale = new Vector2(0.68f, 0.24f)
+            },
+
+            // Chapter 4 – Boss Cuối Quỷ Vương -> DemonKing (288x192, PPU=80, cao ~1.55u, cánh nằm gọn trong màn hình, chân đúng sàn -0.36)
+            new EnemyPackSpec
+            {
+                FolderName = "DemonKing",
+                TextureFolder = "Assets/Texture2D/CharacterAsset/DemonKing",
+                FrameW = 288,
+                FrameH = 192,
+                Ppu = 80f,
+                Pivot = new Vector2(0.5f, ComputeFloorPivotY(192, 80f, 1f, 14)),
+                AutoCenterFrame0PivotX = false,
+                Clips = new ClipSpec[]
+                {
+                    new ClipSpec { FileName = "Idle.png",   StateName = "Idle",        Fps = 5.5f, Loop = true },
+                    new ClipSpec { FileName = "Walk.png",   StateName = "Walk",        Fps = 7f,   Loop = true },
+                    new ClipSpec { FileName = "Attack.png", StateName = "BaseAttack",  Fps = 9.5f, Loop = false },
+                    new ClipSpec { FileName = "Attack.png", StateName = "CritAttack",  Fps = 11f,  Loop = false },
+                    new ClipSpec { FileName = "Breath.png", StateName = "SkillAttack", Fps = 9.5f, Loop = false },
+                    new ClipSpec { FileName = "Idle.png",   StateName = "Block",       Fps = 7f,   Loop = false, MaxFrames = 3 },
+                    new ClipSpec { FileName = "Hurt.png",   StateName = "Hurt",        Fps = 9f,   Loop = false },
+                    new ClipSpec { FileName = "Death.png",  StateName = "Die",         Fps = 9f,   Loop = false }
+                },
+                TargetSoName = "DemonKingBoss",
+                DisplayName = "Demon King",
+                VisualScale = 1.0f,
+                NeedsShadow = true,
+                ShadowOffset = new Vector2(0f, TargetFloorLocalY),
+                ShadowScale = new Vector2(1.28f, 0.38f)
+            },
+
+            // Chapter 4 – Abyssal Nightmare -> Nightmare (144x96, PPU=84, chiến mã lửa hồn xanh, móng chạm sàn -0.36)
+            new EnemyPackSpec
+            {
+                FolderName = "Nightmare",
+                TextureFolder = "Assets/Texture2D/CharacterAsset/Nightmare",
+                FrameW = 144,
+                FrameH = 96,
+                Ppu = 84f,
+                Pivot = new Vector2(0.5f, ComputeFloorPivotY(96, 84f)),
+                AutoCenterFrame0PivotX = false,
+                Clips = new ClipSpec[]
+                {
+                    new ClipSpec { FileName = "Idle.png",   StateName = "Idle",        Fps = 5.5f, Loop = true },
+                    new ClipSpec { FileName = "Walk.png",   StateName = "Walk",        Fps = 8f,   Loop = true },
+                    new ClipSpec { FileName = "Attack.png", StateName = "BaseAttack",  Fps = 10f,  Loop = false },
+                    new ClipSpec { FileName = "Attack.png", StateName = "CritAttack",  Fps = 12f,  Loop = false },
+                    new ClipSpec { FileName = "Attack.png", StateName = "SkillAttack", Fps = 12f,  Loop = false },
+                    new ClipSpec { FileName = "Idle.png",   StateName = "Block",       Fps = 7f,   Loop = false, MaxFrames = 3 },
+                    new ClipSpec { FileName = "Hurt.png",   StateName = "Hurt",        Fps = 9f,   Loop = false },
+                    new ClipSpec { FileName = "Death.png",  StateName = "Die",         Fps = 9f,   Loop = false }
+                },
+                TargetSoName = "CitadelGuard",
+                DisplayName = "Abyssal Nightmare",
+                VisualScale = 1.0f,
+                NeedsShadow = true,
+                ShadowOffset = new Vector2(0f, TargetFloorLocalY),
+                ShadowScale = new Vector2(0.88f, 0.28f)
+            },
+
+            // Chapter 4 – Citadel Wraith -> Ghost (64x80, PPU=54, bóng ma bay lơ lửng phía trên bóng sàn -0.36)
+            new EnemyPackSpec
+            {
+                FolderName = "Ghost",
+                TextureFolder = "Assets/Texture2D/CharacterAsset/Ghost",
+                FrameW = 64,
+                FrameH = 80,
+                Ppu = 54f,
+                Pivot = new Vector2(0.5f, ComputeFloorPivotY(80, 54f)),
+                AutoCenterFrame0PivotX = false,
+                Clips = new ClipSpec[]
+                {
+                    new ClipSpec { FileName = "Idle.png",   StateName = "Idle",        Fps = 6.5f, Loop = true },
+                    new ClipSpec { FileName = "Walk.png",   StateName = "Walk",        Fps = 8f,   Loop = true },
+                    new ClipSpec { FileName = "Attack.png", StateName = "BaseAttack",  Fps = 9f,   Loop = false },
+                    new ClipSpec { FileName = "Attack.png", StateName = "CritAttack",  Fps = 11f,  Loop = false },
+                    new ClipSpec { FileName = "Attack.png", StateName = "SkillAttack", Fps = 11f,  Loop = false },
+                    new ClipSpec { FileName = "Idle.png",   StateName = "Block",       Fps = 7f,   Loop = false, MaxFrames = 3 },
+                    new ClipSpec { FileName = "Hurt.png",   StateName = "Hurt",        Fps = 9f,   Loop = false },
+                    new ClipSpec { FileName = "Death.png",  StateName = "Die",         Fps = 9.5f, Loop = false }
+                },
+                TargetSoName = "DarkSkeleton",
+                DisplayName = "Citadel Wraith",
                 VisualScale = 1.0f,
                 NeedsShadow = true,
                 ShadowOffset = new Vector2(0f, TargetFloorLocalY),
@@ -262,23 +341,7 @@ public static class EnemyAnimatorSetupTool
             summaryLines.Add("• Mummy.asset → trả spriteTint về màu trắng gốc (Color.white)");
         }
 
-        // Gỡ BringerOfDeath khỏi DemonKingBoss.asset nếu còn trỏ từ lần build cũ (để tránh trùng Boss Ch.2, chờ sprite Quỷ Vương riêng)
-        CharacterInfoSO demonKingSo = AssetDatabase.LoadAssetAtPath<CharacterInfoSO>($"{CharSoFolder}/DemonKingBoss.asset");
-        RuntimeAnimatorController bringerCtrl = AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>($"{EnemyAnimRoot}/BringerOfDeath/BringerOfDeath.controller");
-        CharacterInfoSO golemSo = AssetDatabase.LoadAssetAtPath<CharacterInfoSO>($"{CharSoFolder}/Golem.asset");
-        if (demonKingSo != null && bringerCtrl != null && demonKingSo.characterAnim == bringerCtrl && golemSo != null)
-        {
-            demonKingSo.characterAnim = golemSo.characterAnim;
-            demonKingSo.defaultCharacterSprite = golemSo.defaultCharacterSprite;
-            demonKingSo.portraitSprite = golemSo.portraitSprite;
-            demonKingSo.spriteTint = new Color(0.84f, 0.28f, 0.98f, 1f);
-            demonKingSo.visualScaleMultiplier = 1.24f;
-            demonKingSo.needsRuntimeShadow = false;
-            EditorUtility.SetDirty(demonKingSo);
-            summaryLines.Add("• DemonKingBoss.asset → gỡ trùng BringerOfDeath, tạm về placeholder chờ sprite Boss cuối riêng");
-        }
-
-        // Cắt luôn strip VFX 16 frame của chiêu Spell BringerOfDeath và 3 frame DragonFireball
+        // Cắt luôn strip VFX 16 frame của chiêu Spell BringerOfDeath, 3 frame DragonFireball và 5 frame DemonSoulBreath
         const string spellVfxPath = "Assets/Resources/VFX/BringerOfDeath_Spell.png";
         if (AssetDatabase.LoadAssetAtPath<Texture2D>(spellVfxPath) != null)
         {
@@ -297,6 +360,15 @@ public static class EnemyAnimatorSetupTool
             }
         }
 
+        const string demonBreathVfxPath = "Assets/Resources/VFX/DemonSoulBreath.png";
+        if (AssetDatabase.LoadAssetAtPath<Texture2D>(demonBreathVfxPath) != null)
+        {
+            if (ConfigureAndSliceSheet(demonBreathVfxPath, 160, 96, 54f, new Vector2(0.5f, 0.14f)))
+            {
+                summaryLines.Add("• DemonSoulBreath.png → cắt 5 frame VFX Lửa Hồn Quỷ Vương (160×96, PPU=54)");
+            }
+        }
+
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
 
@@ -310,11 +382,11 @@ public static class EnemyAnimatorSetupTool
         }
     }
 
-    private static float ComputeFloorPivotY(int frameH, float ppu, float visualScale = 1f)
+    private static float ComputeFloorPivotY(int frameH, float ppu, float visualScale = 1f, int bottomGapPx = 0)
     {
-        // Khi chân nhân vật chạm đáy ảnh (bottom_gap = 0), mép dưới nằm tại localY = -(pivotY * frameH / ppu) * visualScale.
+        // Khi chân nhân vật cách đáy ảnh bottomGapPx pixel, mép chân nằm tại localY = -((pivotY * frameH - bottomGapPx) / ppu) * visualScale.
         float safeScale = Mathf.Max(0.05f, visualScale);
-        return Mathf.Clamp01((-TargetFloorLocalY) * ppu / (frameH * safeScale));
+        return Mathf.Clamp01((bottomGapPx + (-TargetFloorLocalY) * ppu / safeScale) / frameH);
     }
 
     private static EnemyPackSpec CreateGorgonSpec(string folderName, string targetSoName, string displayName, float ppu, Vector2 shadowScale)
@@ -330,14 +402,14 @@ public static class EnemyAnimatorSetupTool
             AutoCenterFrame0PivotX = true,
             Clips = new ClipSpec[]
             {
-                new ClipSpec { FileName = "Idle.png",     StateName = "Idle",        Fps = 10f, Loop = true },
-                new ClipSpec { FileName = "Walk.png",     StateName = "Walk",        Fps = 16f, Loop = true },
-                new ClipSpec { FileName = "Attack_2.png", StateName = "BaseAttack",  Fps = 14f, Loop = false },
-                new ClipSpec { FileName = "Attack_1.png", StateName = "CritAttack",  Fps = 20f, Loop = false },
-                new ClipSpec { FileName = "Special.png",  StateName = "SkillAttack", Fps = 10f, Loop = false },
-                new ClipSpec { FileName = "Idle.png",     StateName = "Block",       Fps = 12f, Loop = false, MaxFrames = 3 },
-                new ClipSpec { FileName = "Hurt.png",     StateName = "Hurt",        Fps = 12f, Loop = false },
-                new ClipSpec { FileName = "Dead.png",     StateName = "Die",         Fps = 8f,  Loop = false }
+                new ClipSpec { FileName = "Idle.png",     StateName = "Idle",        Fps = 6.5f,  Loop = true },
+                new ClipSpec { FileName = "Walk.png",     StateName = "Walk",        Fps = 11f,   Loop = true },
+                new ClipSpec { FileName = "Attack_2.png", StateName = "BaseAttack",  Fps = 10.5f, Loop = false },
+                new ClipSpec { FileName = "Attack_1.png", StateName = "CritAttack",  Fps = 14f,   Loop = false },
+                new ClipSpec { FileName = "Special.png",  StateName = "SkillAttack", Fps = 8.5f,  Loop = false },
+                new ClipSpec { FileName = "Idle.png",     StateName = "Block",       Fps = 8f,    Loop = false, MaxFrames = 3 },
+                new ClipSpec { FileName = "Hurt.png",     StateName = "Hurt",        Fps = 9f,    Loop = false },
+                new ClipSpec { FileName = "Dead.png",     StateName = "Die",         Fps = 7.5f,  Loop = false }
             },
             TargetSoName = targetSoName,
             DisplayName = displayName,

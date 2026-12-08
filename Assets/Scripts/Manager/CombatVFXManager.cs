@@ -34,6 +34,7 @@ public class CombatVFXManager : MonoBehaviour
     private HeroBattleVFXData heroBattleVfxData;
     private Sprite[] cachedBringerSpellFrames;
     private Sprite[] cachedDragonFireballFrames;
+    private Sprite[] cachedDemonSoulBreathFrames;
     private Sprite cachedBoulderSprite;
     private Sprite cachedShockwaveRingSprite;
     private Coroutine cameraShakeCoroutine;
@@ -606,6 +607,141 @@ public class CombatVFXManager : MonoBehaviour
         }
         cachedDragonFireballFrames = sliced;
         return cachedDragonFireballFrames;
+    }
+
+    /// <summary>
+    /// Luồng lửa linh hồn xanh Quỷ Vương: 2 tia hồn lao từ miệng Quỷ Vương sang Hero rồi bùng nổ 5 frame DemonSoulBreath ngay dưới chân Hero.
+    /// </summary>
+    public IEnumerator PlayDemonSoulBreathSequenceRoutine(Vector3 demonPos, Vector3 targetPos)
+    {
+        if (!isActiveAndEnabled) yield break;
+
+        Vector3 mouthPos = demonPos + new Vector3(-0.56f, 0.36f, 0f);
+        Vector3 hitCenter = targetPos + new Vector3(0f, 0.14f, 0f);
+        Vector3 hitFloor = targetPos + new Vector3(0f, -0.34f, 0f);
+        Color cyanSoul = new Color(0.28f, 0.94f, 1.00f, 1f);
+        Color violetSoul = new Color(0.56f, 0.24f, 1.00f, 1f);
+
+        StartCoroutine(PlaySoulBoltRoutine(mouthPos, hitCenter + new Vector3(0f, 0.08f, 0f), cyanSoul, 0.22f, 0.34f));
+        yield return new WaitForSeconds(0.06f);
+        StartCoroutine(PlaySoulBoltRoutine(mouthPos + new Vector3(0f, -0.06f, 0f), hitCenter, violetSoul, 0.22f, 0.22f));
+        yield return new WaitForSeconds(0.16f);
+
+        Sprite[] frames = GetOrLoadDemonSoulBreathFrames();
+        if (frames != null && frames.Length > 0)
+        {
+            GameObject obj = new GameObject("DemonSoulBreathVFX");
+            obj.transform.position = hitFloor;
+            obj.transform.localScale = new Vector3(1.16f, 1.16f, 1f);
+
+            SpriteRenderer sr = obj.AddComponent<SpriteRenderer>();
+            sr.sortingLayerName = "Character";
+            sr.sortingOrder = 36;
+
+            float frameDuration = 1f / 11f;
+            for (int i = 0; i < frames.Length; i++)
+            {
+                sr.sprite = frames[i];
+                if (i == 1)
+                {
+                    StartCoroutine(PlayShockwaveRingRoutine(hitCenter, new Color(0.32f, 0.94f, 1.00f, 0.92f), 0.32f, 1.72f, 0.30f, "Character", 34));
+                    PlayGemBurst(hitCenter, cyanSoul, 14);
+                    TriggerCameraShake(0.26f, 0.16f);
+                }
+                yield return new WaitForSeconds(frameDuration);
+            }
+
+            Destroy(obj);
+        }
+        else
+        {
+            StartCoroutine(PlayShockwaveRingRoutine(hitCenter, cyanSoul, 0.30f, 1.65f, 0.28f, "Character", 34));
+            PlaySkillBurst(hitCenter, cyanSoul);
+            TriggerCameraShake(0.24f, 0.15f);
+            yield return new WaitForSeconds(0.24f);
+        }
+    }
+
+    public void PlaySoulBoltEffect(Vector3 fromPos, Vector3 toPos, Color tint, float travelTime = 0.28f)
+    {
+        if (!isActiveAndEnabled) return;
+        StartCoroutine(PlaySoulBoltRoutine(fromPos, toPos, tint, travelTime, 0.42f));
+    }
+
+    private IEnumerator PlaySoulBoltRoutine(Vector3 fromPos, Vector3 toPos, Color tint, float travelTime, float arcHeight)
+    {
+        GameObject obj = new GameObject("SoulBoltVFX");
+        obj.transform.position = fromPos;
+        obj.transform.localScale = new Vector3(0.46f, 0.46f, 1f);
+
+        SpriteRenderer sr = obj.AddComponent<SpriteRenderer>();
+        sr.sprite = GetOrCreateShockwaveRingSprite();
+        sr.sortingLayerName = "Character";
+        sr.sortingOrder = 35;
+        sr.color = tint;
+
+        float dur = Mathf.Max(0.12f, travelTime);
+        float elapsed = 0f;
+        float trailTimer = 0f;
+
+        while (elapsed < dur)
+        {
+            elapsed += Time.deltaTime;
+            trailTimer += Time.deltaTime;
+            float t = Mathf.Clamp01(elapsed / dur);
+            Vector3 p = Vector3.Lerp(fromPos, toPos, t);
+            p.y += Mathf.Sin(t * Mathf.PI) * arcHeight;
+            obj.transform.position = p;
+            obj.transform.Rotate(0f, 0f, 420f * Time.deltaTime);
+
+            if (trailTimer >= 0.045f)
+            {
+                trailTimer = 0f;
+                PlayGemBurst(p, tint, 2);
+            }
+            yield return null;
+        }
+
+        PlayGemBurst(toPos, tint, 8);
+        Destroy(obj);
+    }
+
+    private Sprite[] GetOrLoadDemonSoulBreathFrames()
+    {
+        if (cachedDemonSoulBreathFrames != null && cachedDemonSoulBreathFrames.Length > 0)
+        {
+            return cachedDemonSoulBreathFrames;
+        }
+
+        Sprite[] preSliced = Resources.LoadAll<Sprite>("VFX/DemonSoulBreath");
+        if (preSliced != null && preSliced.Length >= 5)
+        {
+            System.Array.Sort(preSliced, (a, b) => a.rect.x.CompareTo(b.rect.x));
+            cachedDemonSoulBreathFrames = preSliced;
+            return cachedDemonSoulBreathFrames;
+        }
+
+        Texture2D tex = Resources.Load<Texture2D>("VFX/DemonSoulBreath");
+        if (tex == null) return null;
+
+        tex.filterMode = FilterMode.Point;
+        const int frameCount = 5;
+        int frameW = tex.width / frameCount;
+        int frameH = tex.height;
+        if (frameW <= 0 || frameH <= 0) return null;
+
+        Sprite[] sliced = new Sprite[frameCount];
+        for (int i = 0; i < frameCount; i++)
+        {
+            sliced[i] = Sprite.Create(
+                tex,
+                new Rect(i * frameW, 0f, frameW, frameH),
+                new Vector2(0.5f, 0.14f),
+                54f);
+            sliced[i].name = $"DemonSoulBreath_Runtime_{i}";
+        }
+        cachedDemonSoulBreathFrames = sliced;
+        return cachedDemonSoulBreathFrames;
     }
 
     public void TriggerCameraShake(float duration = 0.22f, float magnitude = 0.12f)

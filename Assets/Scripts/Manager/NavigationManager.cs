@@ -68,13 +68,7 @@ public class NavigationManager : MonoBehaviour
 
     private IEnumerator InitRoutine()
     {
-        if (popupOkBtn != null)
-        {
-            popupOkBtn.onClick.RemoveListener(HideComingSoonPopup);
-            popupOkBtn.onClick.AddListener(HideComingSoonPopup);
-        }
         if (inProgressPopupObj != null) inProgressPopupObj.SetActive(false);
-        if (inProgresspopupPanel != null) inProgresspopupPanel.localScale = Vector3.zero;
 
         foreach (var tab in tabs)
         {
@@ -300,28 +294,5 @@ public class NavigationManager : MonoBehaviour
         }
 
         RefreshTabContent(targetTab);
-    }
-
-    private void ShowComingSoonPopup()
-    {
-        if (inProgressPopupObj == null || inProgresspopupPanel == null) return;
-        
-        AudioManager.Instance?.PlayPopupOpen();
-        inProgressPopupObj.SetActive(true);
-        inProgresspopupPanel.localScale = Vector3.zero;
-        inProgresspopupPanel.DOScale(Vector3.one, 0.3f).SetEase(Ease.OutBack).SetUpdate(true);
-    }
-
-    private void HideComingSoonPopup()
-    {
-        if (inProgressPopupObj == null || inProgresspopupPanel == null) return;
-        
-        AudioManager.Instance?.PlaySoundClick();
-        AudioManager.Instance?.PlayPopupClose();
-
-        inProgresspopupPanel.DOScale(Vector3.zero, 0.2f).SetEase(Ease.InBack).SetUpdate(true).OnComplete(() =>
-        {
-            inProgressPopupObj.SetActive(false);
-        });
     }
 }

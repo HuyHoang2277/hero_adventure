@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   displayName: Desert Overlord
   bossSkillType: 1
-  maxHealth: 310
+  maxHealth: 285
   baseShield: 36
   baseBlockRate: 10
   baseDamage: 23

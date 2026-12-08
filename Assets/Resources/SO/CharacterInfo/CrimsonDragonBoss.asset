@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   displayName: Crimson Dragon
   bossSkillType: 2
-  maxHealth: 350
+  maxHealth: 340
   baseShield: 42
   baseBlockRate: 11
   baseDamage: 25

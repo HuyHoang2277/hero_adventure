@@ -34,13 +34,22 @@ public enum ShopOfferSection
     Other = 2
 }
 
+public enum BagCleanFilter
+{
+    CommonOnly = 0,
+    CommonAndRare = 1,
+    NonLegendaryLv1 = 2,
+    WeakerAndDuplicates = 3
+}
+
 public enum ShopRewardType
 {
     Gold,
     Exp,
     SpecificEquipment,
     GoldChestSingle,     // Rương Vàng x1 (pool đánh ải, 0% S-Tier)
-    GoldChestTriple,     // Rương Vàng x3 (pool đánh ải, 0% S-Tier)
+    GoldChestTriple,     // Rương Vàng x3 (giữ tương thích ngược)
+    GoldChestFive,       // Rương Vàng x5 (-10% giá, đồng bộ với Dragon Chest x5)
     DiamondChestSingle,  // Rương Kim Cương x1 (có S-Tier + Pity 10)
     DiamondChestFive     // Rương Kim Cương x5 (có S-Tier + Pity 10)
 }
@@ -257,26 +266,21 @@ public static class MetaProgressionSystem
         new RewardMilestoneDefinition { Index = 13, Title = "Hero of the Realm",   ConditionText = "Earn 60 Stars",          IsEndlessMilestone = false, TargetValue = 60, GoldReward = 1400, DiamondReward = 35, BonusEquipmentId = -1 }
     };
 
-    // 12 ô Shop khớp đúng 3 khu (4 Coin + 4 Diamond + 4 Other) trong GameScene.unity — KHÔNG bán lẻ đồ S-Tier!
+    // Gói Shop tối giản hiện đại: 2 bệ Rương Gacha (x1 / x5 đồng bộ) + 3 gói Supplies tài nguyên (0% bán lẻ S-Tier)
     public static readonly ShopOfferDefinition[] ShopOffers = new ShopOfferDefinition[]
     {
-        // CoinPurchase (Gold — Rương Vàng & đồ Common khởi đầu)
-        new ShopOfferDefinition { Section = ShopOfferSection.Coin, SlotIndex = 0, Label = "Iron Chest x1",   AmountLabel = "1 Roll",  Price = 100, UsesDiamond = false, RewardType = ShopRewardType.GoldChestSingle,   RewardParam = 1 },
-        new ShopOfferDefinition { Section = ShopOfferSection.Coin, SlotIndex = 1, Label = "Iron Chest x3",   AmountLabel = "3 Rolls", Price = 280, UsesDiamond = false, RewardType = ShopRewardType.GoldChestTriple,   RewardParam = 3 },
-        new ShopOfferDefinition { Section = ShopOfferSection.Coin, SlotIndex = 2, Label = "Iron Plate",      AmountLabel = "Common",  Price = 90,  UsesDiamond = false, RewardType = ShopRewardType.SpecificEquipment, RewardParam = 1 },
-        new ShopOfferDefinition { Section = ShopOfferSection.Coin, SlotIndex = 3, Label = "Iron Helm",       AmountLabel = "Common",  Price = 90,  UsesDiamond = false, RewardType = ShopRewardType.SpecificEquipment, RewardParam = 2 },
+        // Rương Vàng (Iron Chest — Gold Gacha, 0% S-Tier)
+        new ShopOfferDefinition { Section = ShopOfferSection.Coin, SlotIndex = 0, Label = "Iron Chest",    AmountLabel = "x1 Roll", Price = 100, UsesDiamond = false, RewardType = ShopRewardType.GoldChestSingle,    RewardParam = 1 },
+        new ShopOfferDefinition { Section = ShopOfferSection.Coin, SlotIndex = 1, Label = "Iron Chest x5", AmountLabel = "x5 (-10%)", Price = 450, UsesDiamond = false, RewardType = ShopRewardType.GoldChestFive,      RewardParam = 5 },
 
-        // DiamondPurchase (Kim Cương — Rương Rồng Độc Quyền S-Tier có Pity 10 + gói tài nguyên)
-        new ShopOfferDefinition { Section = ShopOfferSection.Diamond, SlotIndex = 0, Label = "Dragon Chest",    AmountLabel = "S-Tier!", Price = 10, UsesDiamond = true, RewardType = ShopRewardType.DiamondChestSingle, RewardParam = 1 },
-        new ShopOfferDefinition { Section = ShopOfferSection.Diamond, SlotIndex = 1, Label = "Dragon Chest x5", AmountLabel = "5 Rolls", Price = 45, UsesDiamond = true, RewardType = ShopRewardType.DiamondChestFive,   RewardParam = 5 },
-        new ShopOfferDefinition { Section = ShopOfferSection.Diamond, SlotIndex = 2, Label = "Gold Vault",      AmountLabel = "+450 G",  Price = 8,  UsesDiamond = true, RewardType = ShopRewardType.Gold,               RewardParam = 450 },
-        new ShopOfferDefinition { Section = ShopOfferSection.Diamond, SlotIndex = 3, Label = "Hero Tome",       AmountLabel = "+150 XP", Price = 5,  UsesDiamond = true, RewardType = ShopRewardType.Exp,                RewardParam = 150 },
+        // Rương Rồng (Dragon Chest — Diamond S-Tier Gacha + Pity 10)
+        new ShopOfferDefinition { Section = ShopOfferSection.Diamond, SlotIndex = 0, Label = "Dragon Chest",    AmountLabel = "x1 Roll", Price = 10, UsesDiamond = true, RewardType = ShopRewardType.DiamondChestSingle, RewardParam = 1 },
+        new ShopOfferDefinition { Section = ShopOfferSection.Diamond, SlotIndex = 1, Label = "Dragon Chest x5", AmountLabel = "x5 (-10%)", Price = 45, UsesDiamond = true, RewardType = ShopRewardType.DiamondChestFive,   RewardParam = 5 },
 
-        // OtherPurchase (Đồ lẻ Rare/Epic farmable + Gold Pouch — tuyệt đối không bán lẻ S-Tier)
-        new ShopOfferDefinition { Section = ShopOfferSection.Other, SlotIndex = 0, Label = "Frost Mail",    AmountLabel = "Rare",   Price = 190, UsesDiamond = false, RewardType = ShopRewardType.SpecificEquipment, RewardParam = 7 },
-        new ShopOfferDefinition { Section = ShopOfferSection.Other, SlotIndex = 1, Label = "Frost Greaves", AmountLabel = "Rare",   Price = 180, UsesDiamond = false, RewardType = ShopRewardType.SpecificEquipment, RewardParam = 9 },
-        new ShopOfferDefinition { Section = ShopOfferSection.Other, SlotIndex = 2, Label = "Gold Pouch",    AmountLabel = "+150 G", Price = 3,   UsesDiamond = true,  RewardType = ShopRewardType.Gold,              RewardParam = 150 },
-        new ShopOfferDefinition { Section = ShopOfferSection.Other, SlotIndex = 3, Label = "Royal Ring",    AmountLabel = "Epic",   Price = 15,  UsesDiamond = true,  RewardType = ShopRewardType.SpecificEquipment, RewardParam = 16 }
+        // Supplies tài nguyên gọn nhẹ (3 gói đổi Kim Cương lấy Vàng / EXP khi cần nâng cấp)
+        new ShopOfferDefinition { Section = ShopOfferSection.Other, SlotIndex = 0, Label = "Gold Pouch", AmountLabel = "+150 Gold", Price = 3, UsesDiamond = true, RewardType = ShopRewardType.Gold, RewardParam = 150 },
+        new ShopOfferDefinition { Section = ShopOfferSection.Other, SlotIndex = 1, Label = "Gold Vault", AmountLabel = "+450 Gold", Price = 8, UsesDiamond = true, RewardType = ShopRewardType.Gold, RewardParam = 450 },
+        new ShopOfferDefinition { Section = ShopOfferSection.Other, SlotIndex = 2, Label = "Hero Tome",  AmountLabel = "+150 EXP",  Price = 5, UsesDiamond = true, RewardType = ShopRewardType.Exp,  RewardParam = 150 }
     };
 
     public static int GetTalentUpgradeCost(int talentIndex, int currentLevel)
@@ -689,6 +693,124 @@ public static class MetaProgressionSystem
     }
 
     /// <summary>
+    /// Kiểm tra một món trong túi có đủ điều kiện dọn nhanh theo bộ lọc hay không.
+    /// Tuyệt đối bảo vệ: món đang mặc và mọi món đã cường hóa (Lv.2+).
+    /// </summary>
+    public static bool MatchesQuickCleanFilter(SecureGameData data, EquipmentInstance inst, BagCleanFilter filter)
+    {
+        if (data == null || inst.uid <= 0 || inst.itemId < 0 || inst.itemId >= Equipments.Length) return false;
+        if (data.IsInstanceEquipped(inst.uid)) return false;
+        if (inst.level > 1) return false;
+
+        EquipmentDefinition eq = Equipments[inst.itemId];
+        switch (filter)
+        {
+            case BagCleanFilter.CommonOnly:
+                return eq.Rarity == ItemRarity.Common;
+
+            case BagCleanFilter.CommonAndRare:
+                return eq.Rarity == ItemRarity.Common || eq.Rarity == ItemRarity.Rare;
+
+            case BagCleanFilter.NonLegendaryLv1:
+                return !eq.IsDiamondGachaExclusive && eq.Rarity != ItemRarity.Legendary;
+
+            case BagCleanFilter.WeakerAndDuplicates:
+            {
+                int slot = (int)eq.Slot;
+                int eqUid = data.GetEquippedInstanceUid(slot);
+                if (eqUid <= 0 || !data.TryGetEquipmentInstance(eqUid, out EquipmentInstance worn)) return false;
+                if (worn.itemId < 0 || worn.itemId >= Equipments.Length) return false;
+
+                EquipmentDefinition wornDef = Equipments[worn.itemId];
+                // Trùng đúng món đang đeo (cấp đang đeo >= cấp món này, gồm cả bản sao S-Tier Lv.1 thừa)
+                if (worn.itemId == inst.itemId && worn.level >= inst.level) return true;
+                // Bậc hiếm thấp hơn hẳn món đang đeo ở cùng ô (bảo vệ S-Tier nếu ô đang đeo chỉ là Epic/Rare)
+                if ((int)eq.Rarity < (int)wornDef.Rarity) return true;
+                return false;
+            }
+
+            default:
+                return false;
+        }
+    }
+
+    public static void PreviewQuickClean(SecureGameData data, BagCleanFilter filter, out int itemCount, out int totalGold)
+    {
+        itemCount = 0;
+        totalGold = 0;
+        if (data == null) return;
+
+        IReadOnlyList<EquipmentInstance> bag = data.InventoryItems;
+        for (int i = 0; i < bag.Count; i++)
+        {
+            EquipmentInstance inst = bag[i];
+            if (!MatchesQuickCleanFilter(data, inst, filter)) continue;
+            itemCount++;
+            totalGold += GetEquipmentSellValue(Equipments[inst.itemId], inst.level);
+        }
+    }
+
+    public static bool TryQuickCleanBag(BagCleanFilter filter, out int soldCount, out int totalGold, out string feedback)
+    {
+        return TryQuickCleanBag(DataManager.Instance?.GameData, filter, out soldCount, out totalGold, out feedback, persist: true);
+    }
+
+    public static bool TryQuickCleanBag(
+        SecureGameData data,
+        BagCleanFilter filter,
+        out int soldCount,
+        out int totalGold,
+        out string feedback,
+        bool persist = true)
+    {
+        soldCount = 0;
+        totalGold = 0;
+        feedback = "";
+        if (data == null) return false;
+
+        List<int> uidsToSell = new List<int>();
+        IReadOnlyList<EquipmentInstance> bag = data.InventoryItems;
+        for (int i = 0; i < bag.Count; i++)
+        {
+            EquipmentInstance inst = bag[i];
+            if (!MatchesQuickCleanFilter(data, inst, filter)) continue;
+            uidsToSell.Add(inst.uid);
+            totalGold += GetEquipmentSellValue(Equipments[inst.itemId], inst.level);
+        }
+
+        if (uidsToSell.Count == 0)
+        {
+            feedback = "No matching Lv.1 items to clean!";
+            return false;
+        }
+
+        for (int i = 0; i < uidsToSell.Count; i++)
+        {
+            if (data.RemoveEquipmentInstance(uidsToSell[i], saveAndNotify: false))
+            {
+                soldCount++;
+            }
+        }
+
+        if (soldCount <= 0)
+        {
+            totalGold = 0;
+            feedback = "Nothing cleaned.";
+            return false;
+        }
+
+        data.AddResources(totalGold, 0, 0);
+        if (persist)
+        {
+            data.Save();
+            ObserverManager<EventID>.PostEvent(EventID.OnMetaProgressionChanged);
+        }
+
+        feedback = $"Cleaned {soldCount} item(s) for +{totalGold} G!";
+        return true;
+    }
+
+    /// <summary>
     /// Kiểm tra món trang bị đang chọn có đủ 2 món nguyên liệu phụ cùng loại (chưa mặc) để thực hiện Ghép 3->1 hay không.
     /// </summary>
     public static int CountAvailableFuseFodder(SecureGameData data, int primaryUid)
@@ -919,8 +1041,10 @@ public static class MetaProgressionSystem
 
             case ShopRewardType.GoldChestSingle:
             case ShopRewardType.GoldChestTriple:
+            case ShopRewardType.GoldChestFive:
             {
-                int rolls = offer.RewardType == ShopRewardType.GoldChestTriple ? 3 : 1;
+                int rolls = offer.RewardType == ShopRewardType.GoldChestFive ? 5
+                    : (offer.RewardType == ShopRewardType.GoldChestTriple ? 3 : 1);
                 pulledItemIds = new List<int>(rolls);
                 for (int i = 0; i < rolls; i++)
                 {
@@ -935,7 +1059,7 @@ public static class MetaProgressionSystem
                 }
                 feedback = rolls == 1
                     ? $"Iron Chest: {Equipments[pulledItemIds[0]].Name}!"
-                    : $"Iron Chest x3: Got {rolls} items!";
+                    : $"Iron Chest x{rolls}: Got {rolls} items!";
                 break;
             }
 
@@ -976,6 +1100,7 @@ public static class MetaProgressionSystem
             case ShopRewardType.SpecificEquipment: return 1;
             case ShopRewardType.GoldChestSingle: return 1;
             case ShopRewardType.GoldChestTriple: return 3;
+            case ShopRewardType.GoldChestFive: return 5;
             case ShopRewardType.DiamondChestSingle: return 1;
             case ShopRewardType.DiamondChestFive: return 5;
             default: return 0;

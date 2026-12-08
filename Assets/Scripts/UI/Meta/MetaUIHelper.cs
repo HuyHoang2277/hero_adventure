@@ -95,6 +95,7 @@ public static class MetaUIHelper
         {
             case ShopRewardType.GoldChestSingle:
             case ShopRewardType.GoldChestTriple:
+            case ShopRewardType.GoldChestFive:
                 return GetSkinSprite("shop_iron_chest");
             case ShopRewardType.DiamondChestSingle:
             case ShopRewardType.DiamondChestFive:

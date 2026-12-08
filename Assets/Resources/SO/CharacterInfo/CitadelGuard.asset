@@ -12,19 +12,19 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f5d7c8093ca04a54e8868385ec2de9fb, type: 3}
   m_Name: CitadelGuard
   m_EditorClassIdentifier: 
-  displayName: Citadel Warden
+  displayName: Abyssal Nightmare
   bossSkillType: 0
-  maxHealth: 220
+  maxHealth: 192
   baseShield: 30
   baseBlockRate: 12
   baseDamage: 23
   baseCritRate: 12
   baseCritDamage: 65
-  characterAnim: {fileID: 9100000, guid: 9a3e6ab488746db46918c87cb9c5e1b5, type: 2}
-  defaultCharacterSprite: {fileID: -1330424530, guid: ed7623f0002b8cf468a9d0dcd3a68f2a, type: 3}
-  portraitSprite: {fileID: 0}
-  spriteTint: {r: 0.72, g: 0.62, b: 0.94, a: 1}
-  visualScaleMultiplier: 0.94
-  needsRuntimeShadow: 0
-  shadowLocalOffset: {x: 0, y: -0.37}
-  shadowLocalScale: {x: 0.76, y: 0.24}
+  characterAnim: {fileID: 9100000, guid: 4d9f91651892e4d49bd47b2388dd0ddc, type: 2}
+  defaultCharacterSprite: {fileID: -1713487587, guid: 56546fd9012fd824385b290e1489428f, type: 3}
+  portraitSprite: {fileID: -1713487587, guid: 56546fd9012fd824385b290e1489428f, type: 3}
+  spriteTint: {r: 1, g: 1, b: 1, a: 1}
+  visualScaleMultiplier: 1
+  needsRuntimeShadow: 1
+  shadowLocalOffset: {x: 0, y: -0.36}
+  shadowLocalScale: {x: 0.88, y: 0.28}

@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   displayName: Cursed Mummy
   bossSkillType: 0
-  maxHealth: 108
+  maxHealth: 96
   baseShield: 10
   baseBlockRate: 7
   baseDamage: 15

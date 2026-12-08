@@ -80,6 +80,7 @@ public class GameplayUIManager : MonoBehaviour
 
     private static readonly Color SpeedNormalBgColor = new Color(0.18f, 0.22f, 0.30f, 0.94f);
     private static readonly Color SpeedFastBgColor = new Color(0.92f, 0.56f, 0.08f, 0.96f);
+    private static readonly Color SpeedUltraBgColor = new Color(0.76f, 0.20f, 0.72f, 0.98f);
     private static readonly Color StanceAegisBgColor = new Color(0.14f, 0.42f, 0.78f, 0.96f);
     private static readonly Color StanceAoeBgColor = new Color(0.80f, 0.32f, 0.14f, 0.96f);
     private static readonly Color AutoOnBgColor = new Color(0.16f, 0.62f, 0.36f, 0.96f);
@@ -456,14 +457,15 @@ public class GameplayUIManager : MonoBehaviour
 
     public void UpdateSpeedButtonUI(float speed)
     {
-        bool isFast = speed > 1.5f;
+        bool isUltra = speed >= 3.5f;
+        bool isFast = speed >= 1.5f;
         if (speedButtonText != null)
         {
-            speedButtonText.text = isFast ? "2x" : "1x";
+            speedButtonText.text = isUltra ? "4x" : (isFast ? "2x" : "1x");
         }
         if (speedButtonBg != null)
         {
-            speedButtonBg.color = isFast ? SpeedFastBgColor : SpeedNormalBgColor;
+            speedButtonBg.color = isUltra ? SpeedUltraBgColor : (isFast ? SpeedFastBgColor : SpeedNormalBgColor);
         }
     }
 

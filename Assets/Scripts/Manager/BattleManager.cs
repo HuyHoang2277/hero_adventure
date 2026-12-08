@@ -79,9 +79,12 @@ public class BattleManager : Singleton<BattleManager>
     private bool autoCastSkill = false;
     public bool IsAutoCastSkill => autoCastSkill;
 
+    private const string PREF_COMBAT_SPEED_2X = "HeroAdventure_CombatSpeed2x";
+    private const string PREF_COMBAT_SPEED_MULT = "HeroAdventure_CombatSpeedMult";
     private float currentBattleSpeed = 1f;
     public float CurrentBattleSpeed => currentBattleSpeed;
     public bool IsFastSpeed => currentBattleSpeed > 1.5f;
+    public bool DevGodMode { get; set; } = false;
 
     private Enemy currentActingEnemy;
     private int enemyRotationCursor = 0;
@@ -98,6 +101,9 @@ public class BattleManager : Singleton<BattleManager>
     {
         base.Awake();
         if (maxActionPoints <= 0) maxActionPoints = 1;
+        int savedMult = PlayerPrefs.GetInt(PREF_COMBAT_SPEED_MULT, -1);
+        if (savedMult < 0) savedMult = PlayerPrefs.GetInt(PREF_COMBAT_SPEED_2X, 0) == 1 ? 2 : 1;
+        currentBattleSpeed = savedMult >= 4 ? 4f : (savedMult >= 2 ? 2f : 1f);
         ApplyBalanceConfigIfAvailable();
         EnsureCharacterParent();
     }
@@ -160,6 +166,7 @@ public class BattleManager : Singleton<BattleManager>
         ObserverManager<EventID>.RemoveAddListener(EventID.OnGemsMatched, HandleGemsMatched);
         ObserverManager<EventID>.RemoveAddListener(EventID.OnPause, HandlePause);
         ObserverManager<EventID>.RemoveAddListener(EventID.OnResume, HandleResume);
+        ResetTimeScaleToNormal();
     }
 
     public void InitBattle()
@@ -208,19 +215,15 @@ public class BattleManager : Singleton<BattleManager>
 
         player.InitStat();
 
-        Debug.Log("Initializing BattleManager with GameMode: " + (GameModeManager.Instance != null ? GameModeManager.Instance.CurrentMode.ToString() : "None"));
-
         if (GameModeManager.Instance != null)
         {
             if (GameModeManager.Instance.CurrentMode == GameModeType.Level)
             {
-                Debug.Log("Selected Game Mode: Level");
                 currentStrategy = new LevelModeStrategy();
                 ApplyCurrentChapterBattleVisual();
             }
             else
             {
-                Debug.Log("Selected Game Mode: Endless");
                 currentStrategy = new EndlessModeStrategy();
                 bgScroller?.ResetBiomeVisual();
             }
@@ -231,13 +234,20 @@ public class BattleManager : Singleton<BattleManager>
             bgScroller?.ResetBiomeVisual();
         }
 
-        Debug.Log("Initialized Strategy: " + currentStrategy.GetType().Name);
         currentState = GameState.Running;
         ApplyCurrentTimeScale();
         gameplayUIManager?.UpdateSpeedButtonUI(currentBattleSpeed);
         gameplayUIManager?.UpdateSkillStanceUI(currentSkillStance);
         gameplayUIManager?.UpdateAutoSkillUI(autoCastSkill);
         currentStrategy.Initialize(this);
+        if (currentStrategy is LevelModeStrategy && GameModeManager.Instance?.CurrentLevelConfig != null)
+        {
+            FirstBattleTutorialOverlay.TryBeginForLevel(GameModeManager.Instance.CurrentLevelConfig.LevelID);
+        }
+        else
+        {
+            FirstBattleTutorialOverlay.HideImmediate();
+        }
         StartCoroutine(currentStrategy.OnWaveCleared(this));
     }
 
@@ -409,6 +419,8 @@ public class BattleManager : Singleton<BattleManager>
             yield break;
         }
 
+        yield return StartCoroutine(TryTriggerDemonKingPhase2Routine());
+
         RefreshActingEnemyIntent(false);
         if (!player.IsDead())
         {
@@ -424,6 +436,7 @@ public class BattleManager : Singleton<BattleManager>
 
         float gemMasteryMult = player.GemPowerMultiplier;
         player.ConsumeAllMana();
+        FirstBattleTutorialOverlay.NotifySkillCast();
 
         if (stance == HeroSkillStance.WhirlwindAoe)
         {
@@ -491,9 +504,104 @@ public class BattleManager : Singleton<BattleManager>
 
     public void ToggleBattleSpeed()
     {
-        currentBattleSpeed = IsFastSpeed ? 1f : 2f;
+        if (currentBattleSpeed < 1.5f) currentBattleSpeed = 2f;
+        else if (currentBattleSpeed < 3.5f) currentBattleSpeed = 4f;
+        else currentBattleSpeed = 1f;
+
+        int savedInt = Mathf.RoundToInt(currentBattleSpeed);
+        PlayerPrefs.SetInt(PREF_COMBAT_SPEED_MULT, savedInt);
+        PlayerPrefs.SetInt(PREF_COMBAT_SPEED_2X, savedInt >= 2 ? 1 : 0);
+        PlayerPrefs.Save();
         ApplyCurrentTimeScale();
         gameplayUIManager?.UpdateSpeedButtonUI(currentBattleSpeed);
+    }
+
+    public void SetBattleSpeed(float speed)
+    {
+        currentBattleSpeed = speed >= 3.5f ? 4f : (speed >= 1.5f ? 2f : 1f);
+        int savedInt = Mathf.RoundToInt(currentBattleSpeed);
+        PlayerPrefs.SetInt(PREF_COMBAT_SPEED_MULT, savedInt);
+        PlayerPrefs.SetInt(PREF_COMBAT_SPEED_2X, savedInt >= 2 ? 1 : 0);
+        PlayerPrefs.Save();
+        ApplyCurrentTimeScale();
+        gameplayUIManager?.UpdateSpeedButtonUI(currentBattleSpeed);
+    }
+
+    public bool DevKillCurrentWave()
+    {
+        if (currentStrategy == null || player == null || player.IsDead()) return false;
+        if (currentState == GameState.Finished) return false;
+
+        StopAllCoroutines();
+        if (enemySelectionManager != null) enemySelectionManager.StopAllCoroutines();
+        if (bgScroller != null) bgScroller.StopScrolling();
+        AudioManager.Instance?.PlayPlayerFootstep(false);
+
+        for (int i = activeEnemies.Count - 1; i >= 0; i--)
+        {
+            Enemy e = activeEnemies[i];
+            if (e != null && !e.IsDead())
+            {
+                e.HideTargetIndicator();
+                e.TakeDamage(999999f, true, player, 1f);
+            }
+        }
+        activeEnemies.RemoveAll(e => e == null || e.IsDead());
+        gameplayUIManager?.HideEnemyInfo();
+
+        currentState = GameState.Running;
+        ApplyCurrentTimeScale();
+        StartCoroutine(currentStrategy.OnWaveCleared(this));
+        return true;
+    }
+
+    public bool DevInstantWinBattle()
+    {
+        if (currentStrategy == null || player == null) return false;
+        if (currentState == GameState.Finished) return false;
+
+        StopAllCoroutines();
+        if (enemySelectionManager != null) enemySelectionManager.StopAllCoroutines();
+        if (bgScroller != null) bgScroller.StopScrolling();
+        AudioManager.Instance?.PlayPlayerFootstep(false);
+
+        for (int i = activeEnemies.Count - 1; i >= 0; i--)
+        {
+            Enemy e = activeEnemies[i];
+            if (e != null && !e.IsDead())
+            {
+                e.HideTargetIndicator();
+                e.TakeDamage(999999f, true, player, 1f);
+            }
+        }
+        activeEnemies.Clear();
+        gameplayUIManager?.HideEnemyInfo();
+
+        if (player.IsDead())
+        {
+            player.Heal(player.CurrentMaxHealth);
+        }
+
+        currentState = GameState.Finished;
+        ResetTimeScaleToNormal();
+        gameplayUIManager?.ShowVictory(player);
+        return true;
+    }
+
+    public bool DevFillPlayerMana()
+    {
+        if (player == null || player.IsDead()) return false;
+        player.AddMana(100f);
+        FirstBattleTutorialOverlay.NotifyManaFull();
+        return true;
+    }
+
+    public bool DevFullHealPlayer()
+    {
+        if (player == null || player.IsDead()) return false;
+        player.Heal(player.CurrentMaxHealth);
+        player.AddShield(Mathf.Round(player.CurrentMaxHealth * 0.50f));
+        return true;
     }
 
     public void ApplyCurrentTimeScale()
@@ -547,6 +655,22 @@ public class BattleManager : Singleton<BattleManager>
         isFirstEnemyTurnOfWave = true;
 
         SpawnEnemies();
+
+        // Phat hoi thoai doi dau Boss (chi tu phat 1 lan cho moi Boss Ai 5/10/15/20, co nut SKIP)
+        if (currentStrategy is LevelModeStrategy && currentStrategy.IsBossWave())
+        {
+            LevelConfig lvCfg = GameModeManager.Instance?.CurrentLevelConfig;
+            SecureGameData saveData = DataManager.Instance?.GameData;
+            if (lvCfg != null && saveData != null &&
+                StoryDatabase.TryGetBossEventForLevel(lvCfg.LevelID, out StoryEventId bossStoryId) &&
+                StoryDatabase.TryGetSequence(bossStoryId, out StorySequenceData bossSeq) &&
+                !saveData.HasSeenStoryFlag(bossSeq.SeenFlagBit))
+            {
+                yield return StartCoroutine(StoryDialogueOverlay.PlaySequenceRoutine(bossStoryId, markSeen: true));
+                ApplyCurrentTimeScale();
+            }
+        }
+
         StartPlayerTurn();
     }
 
@@ -617,7 +741,6 @@ public class BattleManager : Singleton<BattleManager>
         float hpMultiplier = currentStrategy.GetDifficultyMultiplier();
         float dmgMultiplier = currentStrategy.GetDamageDifficultyMultiplier();
         float shieldMultiplier = currentStrategy.GetShieldDifficultyMultiplier();
-        Debug.Log($"[BattleManager] Spawning {enemiesToSpawn.Count} enemies (HP x{hpMultiplier:F2}, DMG x{dmgMultiplier:F2}, Shield x{shieldMultiplier:F2})");
 
         EnsureCharacterParent();
 
@@ -628,9 +751,13 @@ public class BattleManager : Singleton<BattleManager>
         }
 
         int spawnCount = Mathf.Min(enemiesToSpawn.Count, spawnPoints.Length);
-        bool hasWideBoss = isBoss && spawnCount > 0 && enemiesToSpawn[spawnCount - 1] != null
-            && enemiesToSpawn[spawnCount - 1].bossSkillType == BossSkillArchetype.DragonInferno;
-        Vector3[] alignedPositions = BuildAlignedEnemyPositions(spawnCount, hasWideBoss);
+        BossSkillArchetype? bossArchetype = (isBoss && spawnCount > 0 && enemiesToSpawn[spawnCount - 1] != null)
+            ? enemiesToSpawn[spawnCount - 1].bossSkillType
+            : (BossSkillArchetype?)null;
+        bool hasWideBoss = bossArchetype == BossSkillArchetype.DragonInferno
+            || bossArchetype == BossSkillArchetype.DemonKingDominion;
+        float wideBossRightX = bossArchetype == BossSkillArchetype.DemonKingDominion ? 2.38f : 2.44f;
+        Vector3[] alignedPositions = BuildAlignedEnemyPositions(spawnCount, hasWideBoss, wideBossRightX);
         currentWaveSpawnPositions = alignedPositions;
         currentWaveInitialEnemyCount = spawnCount;
 
@@ -651,7 +778,7 @@ public class BattleManager : Singleton<BattleManager>
     /// <summary>
     /// Chuẩn hóa đội hình 1-3 quái nằm trên cùng một đường ngang (bằng trục Y của Player) và cách đều nhau.
     /// </summary>
-    private Vector3[] BuildAlignedEnemyPositions(int count, bool hasWideBoss = false)
+    private Vector3[] BuildAlignedEnemyPositions(int count, bool hasWideBoss = false, float wideBossRightX = 2.44f)
     {
         float groundY = (player != null) ? player.InitialSpawnY : 2.15f;
         float minX = float.MaxValue;
@@ -700,10 +827,10 @@ public class BattleManager : Singleton<BattleManager>
         {
             if (hasWideBoss && count == 3)
             {
-                // Đẩy 2 lính sang trái (vẫn cách Hero -2.25 tới 2.30u) và chừa 1.36u riêng cho Rồng Đỏ
+                // Đẩy 2 lính sang trái (vẫn cách Hero -2.25 tới 2.30u) và chừa riêng khoảng rộng cho Boss sải cánh lớn (Rồng Đỏ / Quỷ Vương)
                 positions[0] = new Vector3(0.05f, groundY, 0f);
                 positions[1] = new Vector3(1.08f, groundY, 0f);
-                positions[2] = new Vector3(2.44f, groundY, 0f);
+                positions[2] = new Vector3(wideBossRightX, groundY, 0f);
             }
             else
             {
@@ -803,6 +930,7 @@ public class BattleManager : Singleton<BattleManager>
         ResetTurnAccumulators();
         ObserverManager<EventID>.PostEvent(EventID.OnPlayerTurnStart);
         gameplayUIManager?.UpdateTurnCount(currentActionPoints);
+        FirstBattleTutorialOverlay.NotifyPlayerTurnStarted(player, activeEnemies.FindAll(e => e != null && !e.IsDead()).Count);
     }
 
     private void ResetTurnAccumulators()
@@ -852,6 +980,7 @@ public class BattleManager : Singleton<BattleManager>
             {
                 multiplier = (1f + Mathf.Max(0, data.MatchCount - 3) * multiplierPerGem) * cascadeFalloff;
                 currentTurnMatches++;
+                FirstBattleTutorialOverlay.NotifyFirstMatch();
                 if (data.MatchCount > maxAnyMatchCount)
                 {
                     maxAnyMatchCount = data.MatchCount;
@@ -1044,6 +1173,12 @@ public class BattleManager : Singleton<BattleManager>
                         yield return StartCoroutine(ExecutePlayerSkillRoutine(autoStance, selectedTarget));
                     }
                 }
+
+                // Phản đòn Thanh Tẩy Ngọc Nguyền Hồn của Quỷ Vương (+8 MP/viên & Phá Khiên / Sát thương phản hồn)
+                yield return StartCoroutine(ResolvePurifiedSoulGemsRoutine());
+
+                // Kiểm tra chuyển Phase 2 của Quỷ Vương ngay sau đòn đánh/thanh tẩy của người chơi (<= 50% HP)
+                yield return StartCoroutine(TryTriggerDemonKingPhase2Routine());
             }
             else
             {
@@ -1100,8 +1235,10 @@ public class BattleManager : Singleton<BattleManager>
                             Color popupColor = new Color(1f, 0.34f, 0.18f, 1f);
                             bool useRangedSpellCast = false;
                             bool useDragonBreathCast = false;
+                            bool useDemonSoulBreathCast = false;
                             int postSkillLockCount = 0;
                             int postSkillBurnCount = 0;
+                            int postSkillSoulCorruptCount = 0;
                             Color postSkillLockTint = new Color(0.76f, 0.34f, 1.00f, 1f);
 
                             switch (bossArchetype)
@@ -1140,19 +1277,15 @@ public class BattleManager : Singleton<BattleManager>
 
                                 case BossSkillArchetype.DemonKingDominion:
                                 {
-                                    // Ch.4 Boss Cuối Quỷ Vương: Khiên + Hút 30 MP + Khóa hư vô 3 ô ngọc + Xuyên 25% Khiên + 2.00x DMG
-                                    float bossShield = Mathf.Round(skillCaster.CurrentMaxHealth * bossSkillShieldPercent * 10f) / 10f;
-                                    if (bossShield > 0f) skillCaster.AddShield(bossShield);
-                                    player.DrainMana(30f, true);
-                                    int lockCount = Mathf.Max(3, bossLockTileCount + 1);
-                                    Color voidTint = new Color(0.68f, 0.24f, 1.00f, 1f);
-                                    int locked = gameGrid != null ? gameGrid.ApplyBossLockHazard(lockCount, bossLockDurationTurns, voidTint) : 0;
-                                    skillPierce = Mathf.Clamp(enemySunder + 0.25f, 0f, 0.75f);
-                                    skillDmgMult = Mathf.Max(bossSkillDamageMultiplier + 0.25f, 2.00f);
-                                    bannerText = $"DEMON DOMINION!  SHIELD · DRAIN · {locked} LOCKED";
-                                    skillPopupLabel = "DOMINION!";
-                                    bannerColor = new Color(0.42f, 0.12f, 0.62f, 0.96f);
-                                    popupColor = new Color(0.84f, 0.36f, 1f, 1f);
+                                    // Ch.4 Boss Cuối Quỷ Vương: Đứng phun Lửa Hồn Xanh tầm xa (1.75x DMG, xuyên 20% Khiên) + Nguyền Hồn 4 viên ngọc (2T)
+                                    useDemonSoulBreathCast = true;
+                                    postSkillSoulCorruptCount = 4;
+                                    skillPierce = Mathf.Clamp(enemySunder + 0.20f, 0f, 0.75f);
+                                    skillDmgMult = Mathf.Max(bossSkillDamageMultiplier, 1.75f);
+                                    bannerText = $"SOUL DOMINION!  PIERCE 20% · {postSkillSoulCorruptCount} CURSED GEMS (2T)";
+                                    skillPopupLabel = "SOUL DOMINION!";
+                                    bannerColor = new Color(0.16f, 0.24f, 0.58f, 0.96f);
+                                    popupColor = new Color(0.32f, 0.94f, 1.00f, 1f);
                                     break;
                                 }
 
@@ -1229,6 +1362,17 @@ public class BattleManager : Singleton<BattleManager>
                                     shieldBreakBonusDamageRatio,
                                     shieldBreakWeakenRatio));
                             }
+                            else if (useDemonSoulBreathCast)
+                            {
+                                yield return StartCoroutine(skillCaster.PerformDemonSoulBreathSkillSequence(
+                                    player,
+                                    skillDmgMult,
+                                    skillPopupLabel,
+                                    popupColor,
+                                    skillPierce,
+                                    shieldBreakBonusDamageRatio,
+                                    shieldBreakWeakenRatio));
+                            }
                             else
                             {
                                 yield return StartCoroutine(skillCaster.PerformSkillAttackSequence(
@@ -1260,6 +1404,24 @@ public class BattleManager : Singleton<BattleManager>
                                             ignitedPos[bi],
                                             fireCol,
                                             0.26f);
+                                    }
+                                }
+                            }
+
+                            if (postSkillSoulCorruptCount > 0 && gameGrid != null && !player.IsDead())
+                            {
+                                List<Vector3> cursedPos = new List<Vector3>(postSkillSoulCorruptCount);
+                                gameGrid.ApplyBossSoulCorruptHazard(postSkillSoulCorruptCount, 2, cursedPos);
+                                if (CombatVFXManager.Instance != null)
+                                {
+                                    Color soulCol = new Color(0.28f, 0.92f, 1.00f, 1f);
+                                    for (int ci = 0; ci < cursedPos.Count; ci++)
+                                    {
+                                        CombatVFXManager.Instance.PlaySoulBoltEffect(
+                                            skillCaster.transform.position + new Vector3(-0.5f, 0.3f, 0f),
+                                            cursedPos[ci],
+                                            soulCol,
+                                            0.28f);
                                     }
                                 }
                             }
@@ -1352,6 +1514,11 @@ public class BattleManager : Singleton<BattleManager>
                 if (gameGrid != null && gameGrid.HasAnyBurningGems())
                 {
                     yield return StartCoroutine(ResolveBurningGemDetonationsRoutine());
+                }
+
+                if (gameGrid != null && gameGrid.HasAnySoulCorruptedGems() && player != null && !player.IsDead())
+                {
+                    yield return StartCoroutine(ResolveSoulCorruptedGemsRoutine());
                 }
 
                 if (player == null || player.IsDead())
@@ -1484,6 +1651,186 @@ public class BattleManager : Singleton<BattleManager>
         yield return new WaitForSeconds(0.32f);
     }
 
+    private IEnumerator ResolvePurifiedSoulGemsRoutine()
+    {
+        if (gameGrid == null || player == null || player.IsDead()) yield break;
+        List<Vector3> purified = gameGrid.ConsumePurifiedSoulGemPositions();
+        if (purified == null || purified.Count == 0) yield break;
+
+        int count = purified.Count;
+        float manaGain = Mathf.Min(24f, count * 8f);
+        player.AddMana(manaGain, showPopup: true);
+
+        Enemy boss = activeEnemies.Find(e => e != null && !e.IsDead() && e.IsBoss && e.BossSkillType == BossSkillArchetype.DemonKingDominion)
+            ?? activeEnemies.Find(e => e != null && !e.IsDead() && e.IsBoss)
+            ?? activeEnemies.Find(e => e != null && !e.IsDead());
+
+        Color purifyCol = new Color(0.54f, 0.98f, 1.00f, 1f);
+        Color shatterGold = new Color(1.00f, 0.88f, 0.36f, 1f);
+        float totalShieldStripped = 0f;
+        float totalShatterDmg = 0f;
+
+        if (boss != null && !boss.IsDead())
+        {
+            float maxShatterDmg = Mathf.Round(boss.CurrentMaxHealth * 0.10f * 10f) / 10f;
+            for (int i = 0; i < purified.Count; i++)
+            {
+                if (boss.IsDead()) break;
+                CombatVFXManager.Instance?.PlaySoulBoltEffect(purified[i], player.transform.position, purifyCol, 0.22f);
+                CombatVFXManager.Instance?.PlaySoulBoltEffect(purified[i], boss.transform.position, shatterGold, 0.26f);
+
+                if (boss.CurrentShield > 0.5f)
+                {
+                    float stripAmt = Mathf.Round(boss.CurrentMaxHealth * 0.06f * 10f) / 10f;
+                    totalShieldStripped += boss.StripShield(stripAmt, showPopup: true);
+                }
+                else
+                {
+                    float remainDmg = Mathf.Max(0f, maxShatterDmg - totalShatterDmg);
+                    float shatterAmt = Mathf.Min(remainDmg, Mathf.Max(6f, Mathf.Round(boss.CurrentMaxHealth * 0.025f * 10f) / 10f));
+                    if (shatterAmt >= 0.5f)
+                    {
+                        totalShatterDmg += shatterAmt;
+                        boss.TakeDamage(shatterAmt, false, player, 1f, 0f, 0f);
+                    }
+                }
+            }
+        }
+        else
+        {
+            for (int i = 0; i < purified.Count; i++)
+            {
+                CombatVFXManager.Instance?.PlaySoulBoltEffect(purified[i], player.transform.position, purifyCol, 0.22f);
+            }
+        }
+
+        List<string> tags = new List<string>(3);
+        tags.Add($"+{Mathf.RoundToInt(manaGain)} MP");
+        if (totalShieldStripped >= 0.5f) tags.Add($"-{Mathf.RoundToInt(totalShieldStripped)} BOSS SHD");
+        if (totalShatterDmg >= 0.5f) tags.Add($"-{Mathf.RoundToInt(totalShatterDmg)} SHATTER");
+
+        gameplayUIManager?.ShowNotificationBanner(
+            $"SOUL PURIFIED (×{count})!  {string.Join(" · ", tags)}",
+            new Color(0.14f, 0.54f, 0.72f, 0.96f),
+            1.05f);
+
+        yield return new WaitForSeconds(0.24f);
+    }
+
+    private IEnumerator ResolveSoulCorruptedGemsRoutine()
+    {
+        if (gameGrid == null || player == null || player.IsDead()) yield break;
+
+        List<Vector3> siphoned = null;
+        yield return StartCoroutine(gameGrid.TickAndCollectSoulCorruptedGemsRoutine(list => siphoned = list));
+
+        if (siphoned == null || siphoned.Count == 0 || player.IsDead()) yield break;
+
+        Enemy demon = activeEnemies.Find(e => e != null && !e.IsDead() && e.IsBoss)
+            ?? activeEnemies.Find(e => e != null && !e.IsDead());
+
+        if (AudioManager.Instance != null) AudioManager.Instance.PlayAttackHit();
+
+        Color soulCyan = new Color(0.26f, 0.92f, 1.00f, 1f);
+        Color soulViolet = new Color(0.58f, 0.26f, 1.00f, 1f);
+
+        float maxTotalSiphonDmg = Mathf.Max(10f, Mathf.Round(player.CurrentMaxHealth * 0.10f * 10f) / 10f);
+        float totalSiphonDmg = 0f;
+        int totalBossHealPct = 0;
+        int totalBossShieldPct = 0;
+
+        for (int i = 0; i < siphoned.Count; i++)
+        {
+            if (player.IsDead()) break;
+            Vector3 gemPos = siphoned[i];
+
+            CombatVFXManager.Instance?.PlaySoulBoltEffect(gemPos, player.transform.position, soulViolet, 0.24f);
+
+            float remainCap = Mathf.Max(0f, maxTotalSiphonDmg - totalSiphonDmg);
+            float drainDmg = Mathf.Min(remainCap, Mathf.Max(5f, Mathf.Round(player.CurrentMaxHealth * 0.03f * 10f) / 10f));
+            if (drainDmg >= 0.5f)
+            {
+                totalSiphonDmg += drainDmg;
+                player.TakeDamage(drainDmg, false, demon, 0.15f, 0f, 0f);
+            }
+
+            if (demon != null && !demon.IsDead())
+            {
+                CombatVFXManager.Instance?.PlaySoulBoltEffect(gemPos, demon.transform.position, soulCyan, 0.28f);
+                if (totalBossHealPct < 7)
+                {
+                    int addHeal = Mathf.Min(2, 7 - totalBossHealPct);
+                    demon.Heal(Mathf.Round(demon.CurrentMaxHealth * (addHeal * 0.01f) * 10f) / 10f);
+                    totalBossHealPct += addHeal;
+                }
+                if (totalBossShieldPct < 8)
+                {
+                    int addShd = Mathf.Min(3, 8 - totalBossShieldPct);
+                    demon.AddShield(Mathf.Round(demon.CurrentMaxHealth * (addShd * 0.01f) * 10f) / 10f);
+                    totalBossShieldPct += addShd;
+                }
+            }
+        }
+
+        List<string> tags = new List<string>(4);
+        tags.Add($"-{Mathf.RoundToInt(totalSiphonDmg)} HP");
+        if (totalBossHealPct > 0) tags.Add($"BOSS +{totalBossHealPct}% HP");
+        if (totalBossShieldPct > 0) tags.Add($"BOSS +{totalBossShieldPct}% SHD");
+
+        gameplayUIManager?.ShowNotificationBanner(
+            $"SOUL SIPHON (×{siphoned.Count})!  {string.Join(" · ", tags)}",
+            new Color(0.24f, 0.16f, 0.58f, 0.96f),
+            1.10f);
+
+        yield return new WaitForSeconds(0.26f);
+    }
+
+    private IEnumerator TryTriggerDemonKingPhase2Routine()
+    {
+        if (player == null || player.IsDead()) yield break;
+
+        Enemy demon = activeEnemies.Find(e =>
+            e != null && !e.IsDead() && e.IsBoss &&
+            e.BossSkillType == BossSkillArchetype.DemonKingDominion &&
+            !e.IsPhase2Active &&
+            e.CurrentHealth <= e.CurrentMaxHealth * 0.50f);
+
+        if (demon == null) yield break;
+
+        if (AudioManager.Instance != null) AudioManager.Instance.PlayAttackCritSwing();
+
+        demon.ActivatePhase2(0.15f);
+
+        float phase2Shield = Mathf.Round(demon.CurrentMaxHealth * 0.15f * 10f) / 10f;
+        if (phase2Shield > 0f) demon.AddShield(phase2Shield);
+
+        int corrupted = 0;
+        if (gameGrid != null)
+        {
+            List<Vector3> cursedPos = new List<Vector3>(3);
+            corrupted = gameGrid.ApplyBossSoulCorruptHazard(3, 2, cursedPos);
+            if (CombatVFXManager.Instance != null)
+            {
+                Color soulCol = new Color(0.32f, 0.94f, 1.00f, 1f);
+                for (int i = 0; i < cursedPos.Count; i++)
+                {
+                    CombatVFXManager.Instance.PlaySoulBoltEffect(
+                        demon.transform.position + new Vector3(-0.5f, 0.3f, 0f),
+                        cursedPos[i],
+                        soulCol,
+                        0.28f);
+                }
+            }
+        }
+
+        gameplayUIManager?.ShowNotificationBanner(
+            $"PHASE 2 · ABYSSAL SOVEREIGN!  +15% SHD · +15% ATK · {corrupted} CURSED",
+            new Color(0.20f, 0.14f, 0.56f, 0.98f),
+            1.40f);
+
+        yield return new WaitForSeconds(0.45f);
+    }
+
     private IEnumerator RunOverkillCleave(Enemy killedTarget, float cleaveRatio)
     {
         float cleaveDamage = Mathf.Round(killedTarget.LastOverkillDamage * cleaveRatio * 10f) / 10f;
@@ -1544,8 +1891,6 @@ public class BattleManager : Singleton<BattleManager>
         if (possibleMoves != null && possibleMoves.Count > 0)
         {
             GameGrid.ValidMove bestMove = SelectBestEnemyMove(actingEnemy, possibleMoves);
-
-            Debug.Log($"[Enemy AI] {actingEnemy.name} picked swap ({bestMove.from.x},{bestMove.from.y}) -> ({bestMove.to.x},{bestMove.to.y}) [Type: {bestMove.gemType}, Count: {bestMove.matchCount}]");
 
             // Execute the swap on the board (isPlayer = false)
             gameGrid.TrySwap(bestMove.from, bestMove.to, false);
@@ -1633,6 +1978,8 @@ public class BattleManager : Singleton<BattleManager>
     public void CleanupBattle()
     {
         StopAllCoroutines();
+        FirstBattleTutorialOverlay.HideImmediate();
+        ResetTimeScaleToNormal();
         ResetTurnAccumulators();
         currentState = GameState.Running;
         previousState = GameState.Running;

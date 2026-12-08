@@ -14,17 +14,17 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   displayName: Demon King
   bossSkillType: 3
-  maxHealth: 395
+  maxHealth: 375
   baseShield: 50
   baseBlockRate: 12
   baseDamage: 27
   baseCritRate: 16
   baseCritDamage: 70
-  characterAnim: {fileID: 9100000, guid: 9a3e6ab488746db46918c87cb9c5e1b5, type: 2}
-  defaultCharacterSprite: {fileID: -1330424530, guid: ed7623f0002b8cf468a9d0dcd3a68f2a, type: 3}
-  portraitSprite: {fileID: 0}
-  spriteTint: {r: 0.84, g: 0.28, b: 0.98, a: 1}
-  visualScaleMultiplier: 1.24
-  needsRuntimeShadow: 0
+  characterAnim: {fileID: 9100000, guid: 7ffee47d6d6d42d408a8d6cb6cb65d60, type: 2}
+  defaultCharacterSprite: {fileID: 2020038102, guid: f67a7c3a56e82da489906d2f76f4d27e, type: 3}
+  portraitSprite: {fileID: 2020038102, guid: f67a7c3a56e82da489906d2f76f4d27e, type: 3}
+  spriteTint: {r: 1, g: 1, b: 1, a: 1}
+  visualScaleMultiplier: 1
+  needsRuntimeShadow: 1
   shadowLocalOffset: {x: 0, y: -0.36}
-  shadowLocalScale: {x: 0.98, y: 0.36}
+  shadowLocalScale: {x: 1.28, y: 0.38}

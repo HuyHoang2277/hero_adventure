@@ -84,6 +84,24 @@ public class GameSceneManager : Singleton<GameSceneManager>
         {
             navigationManager.InitializeNavigation();
         }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        DevTestMenuOverlay.EnsureInstance();
+#endif
+
+        StartCoroutine(TryShowFirstLaunchPrologueRoutine());
+    }
+
+    private IEnumerator TryShowFirstLaunchPrologueRoutine()
+    {
+        yield return new WaitForSecondsRealtime(0.35f);
+        SecureGameData data = DataManager.Instance?.GameData;
+        if (data == null) yield break;
+        if (data.MaxUnlockedLevel > 1) yield break;
+        if (data.HasSeenStoryFlag(SecureGameData.STORY_FLAG_PROLOGUE)) yield break;
+        if (StoryDialogueOverlay.IsPlaying) yield break;
+
+        StoryDialogueOverlay.PlaySequence(StoryEventId.Prologue, markSeen: true);
     }
 
     private void OnDestroy()
@@ -501,6 +519,7 @@ public class GameSceneManager : Singleton<GameSceneManager>
         }
 
         storyMapController?.ReleaseMapTextures();
+        if (mainMenuPanel) mainMenuPanel.SetActive(false);
         if (selectLevelPanel) selectLevelPanel.SetActive(false);
         if (gameplayPanel) gameplayPanel.SetActive(true);
 

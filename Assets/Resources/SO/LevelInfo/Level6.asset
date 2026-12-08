@@ -29,6 +29,6 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 6016e5a65025ee747b85f2bc0e727485, type: 2}
   - {fileID: 11400000, guid: a028ce522ca167443876e16a5fdb33ba, type: 2}
   BossEnemy: {fileID: 0}
-  GoldReward: 130
+  GoldReward: 180
   DiamondReward: 8
-  ExpReward: 210
+  ExpReward: 380

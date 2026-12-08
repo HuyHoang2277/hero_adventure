@@ -26,6 +26,9 @@ public class EquipmentTabController : MonoBehaviour
     private readonly List<EquipmentInstance> sortedBagCache = new List<EquipmentInstance>();
 
     private TextMeshProUGUI bagCountText;
+    private UnityEngine.UI.Button quickCleanBagBtn;
+    private UnityEngine.UI.Image quickCleanBagBg;
+    private TextMeshProUGUI quickCleanBagLabel;
     private TextMeshProUGUI statsRow1Text;
     private TextMeshProUGUI statsRow2Text;
 
@@ -54,6 +57,15 @@ public class EquipmentTabController : MonoBehaviour
     private TextMeshProUGUI heroStatsRightColText;
     private TextMeshProUGUI heroStatsSetDetailsText;
     private bool isHeroStatsPopupOpen = false;
+
+    // On-demand Quick Clean Bag Popup (dọn đồ nhanh 1 chạm theo bậc/đồ trùng yếu hơn)
+    private GameObject quickCleanPopupOverlay;
+    private RectTransform quickCleanCardRect;
+    private TextMeshProUGUI quickCleanSubText;
+    private readonly UnityEngine.UI.Button[] quickCleanOptionBtns = new UnityEngine.UI.Button[4];
+    private readonly UnityEngine.UI.Image[] quickCleanOptionBgs = new UnityEngine.UI.Image[4];
+    private readonly TextMeshProUGUI[] quickCleanOptionLabels = new TextMeshProUGUI[4];
+    private bool isQuickCleanPopupOpen = false;
 
     private UnityEngine.UI.Button equipToggleBtn;
     private UnityEngine.UI.Image equipToggleBg;
@@ -102,6 +114,7 @@ public class EquipmentTabController : MonoBehaviour
         ObserverManager<EventID>.RemoveAddListener(EventID.OnMetaProgressionChanged, HandleExternalUpdate);
         CloseDetailPopup(playSound: false);
         CloseHeroStatsPopup(playSound: false);
+        CloseQuickCleanPopup(playSound: false);
     }
 
     private void Update()
@@ -144,13 +157,18 @@ public class EquipmentTabController : MonoBehaviour
             Transform left = equippedRoot.Find("Left");
             Transform right = equippedRoot.Find("Right");
 
+            NormalizeEquippedColumnLayout(left);
+            NormalizeEquippedColumnLayout(right);
+
             int slotIdx = 0;
             if (left != null)
             {
                 for (int i = 0; i < left.childCount && slotIdx < 3; i++)
                 {
                     int capturedSlot = slotIdx;
-                    equippedSlots[slotIdx] = BindSlotVisual(left.GetChild(i), () => OnEquippedSlotClicked(capturedSlot));
+                    Transform child = left.GetChild(i);
+                    if (child is RectTransform cRt) cRt.sizeDelta = new Vector2(138f, 138f);
+                    equippedSlots[slotIdx] = BindSlotVisual(child, () => OnEquippedSlotClicked(capturedSlot));
                     slotIdx++;
                 }
             }
@@ -159,7 +177,9 @@ public class EquipmentTabController : MonoBehaviour
                 for (int i = 0; i < right.childCount && slotIdx < 6; i++)
                 {
                     int capturedSlot = slotIdx;
-                    equippedSlots[slotIdx] = BindSlotVisual(right.GetChild(i), () => OnEquippedSlotClicked(capturedSlot));
+                    Transform child = right.GetChild(i);
+                    if (child is RectTransform cRt) cRt.sizeDelta = new Vector2(138f, 138f);
+                    equippedSlots[slotIdx] = BindSlotVisual(child, () => OnEquippedSlotClicked(capturedSlot));
                     slotIdx++;
                 }
             }
@@ -170,16 +190,42 @@ public class EquipmentTabController : MonoBehaviour
         Transform statContainer = mainContent.Find("CharacterStat");
         if (statContainer != null)
         {
+            // Thu gọn thanh chỉ số từ 200px -> 156px và đẩy nhẹ lên +20 để loại bỏ khoảng trống thừa, nhường chỗ cho lưới túi đồ
+            if (statContainer is RectTransform statRt)
+            {
+                statRt.sizeDelta = new Vector2(statRt.sizeDelta.x, 156f);
+                statRt.anchoredPosition = new Vector2(statRt.anchoredPosition.x, 20f);
+            }
             BuildCleanCharacterStatPanel(statContainer);
         }
 
         Transform itemStorage = mainContent.Find("ItemStorage");
         if (itemStorage != null)
         {
-            BuildBagCapacityBadge(itemStorage);
+            if (itemStorage is RectTransform storageRt)
+            {
+                storageRt.sizeDelta = new Vector2(storageRt.sizeDelta.x, 646f);
+            }
+
+            BuildBagHeaderBar(itemStorage);
             Transform listItem = itemStorage.Find("ListItem");
             if (listItem != null)
             {
+                if (listItem is RectTransform listRt)
+                {
+                    listRt.anchorMin = Vector2.zero;
+                    listRt.anchorMax = Vector2.one;
+                    listRt.offsetMin = new Vector2(44f, 42f);
+                    listRt.offsetMax = new Vector2(-44f, -62f);
+                }
+                GridLayoutGroup glg = listItem.GetComponent<GridLayoutGroup>();
+                if (glg != null)
+                {
+                    glg.cellSize = new Vector2(126f, 118f);
+                    glg.spacing = new Vector2(14f, 12f);
+                    glg.childAlignment = TextAnchor.MiddleCenter;
+                }
+
                 storageSlots.Clear();
                 for (int i = 0; i < listItem.childCount; i++)
                 {
@@ -191,26 +237,70 @@ public class EquipmentTabController : MonoBehaviour
 
         BuildGearDetailPopup();
         BuildHeroStatsPopup();
+        BuildQuickCleanPopup();
     }
 
-    private void BuildBagCapacityBadge(Transform itemStorage)
+    private static void NormalizeEquippedColumnLayout(Transform col)
+    {
+        if (col == null) return;
+        VerticalLayoutGroup vlg = col.GetComponent<VerticalLayoutGroup>();
+        if (vlg != null)
+        {
+            vlg.spacing = 20f;
+            vlg.childAlignment = TextAnchor.MiddleCenter;
+            vlg.childControlWidth = false;
+            vlg.childControlHeight = false;
+            vlg.childForceExpandWidth = false;
+            vlg.childForceExpandHeight = false;
+            vlg.padding = new RectOffset(0, 0, 10, 10);
+        }
+    }
+
+    private void BuildBagHeaderBar(Transform itemStorage)
     {
         Transform existing = itemStorage.Find("BagCapacityBadge");
         if (existing != null) Destroy(existing.gameObject);
+        Transform existingClean = itemStorage.Find("QuickCleanBagBtn");
+        if (existingClean != null) Destroy(existingClean.gameObject);
 
-        UnityEngine.UI.Image bg = MetaUIHelper.CreatePanel(itemStorage, "BagCapacityBadge", new Color(0.08f, 0.10f, 0.16f, 0.92f), false);
-        MetaUIHelper.ApplySlicedSprite(bg, "btn_navy", new Color(0.08f, 0.10f, 0.16f, 0.92f));
+        // Badge đếm ô túi gọn ở góc trên trái của khung túi
+        UnityEngine.UI.Image bg = MetaUIHelper.CreatePanel(itemStorage, "BagCapacityBadge", new Color(0.08f, 0.10f, 0.16f, 0.94f), false);
+        MetaUIHelper.ApplySlicedSprite(bg, "btn_navy", new Color(0.08f, 0.10f, 0.16f, 0.94f));
         RectTransform rt = bg.rectTransform;
-        rt.anchorMin = new Vector2(1f, 1f);
-        rt.anchorMax = new Vector2(1f, 1f);
-        rt.pivot = new Vector2(1f, 1f);
-        rt.sizeDelta = new Vector2(168f, 40f);
-        rt.anchoredPosition = new Vector2(-34f, -4f);
+        rt.anchorMin = new Vector2(0f, 1f);
+        rt.anchorMax = new Vector2(0f, 1f);
+        rt.pivot = new Vector2(0f, 1f);
+        rt.sizeDelta = new Vector2(184f, 42f);
+        rt.anchoredPosition = new Vector2(36f, -6f);
 
         bagCountText = MetaUIHelper.CreateText(bg.transform, "BagCountTxt", "BAG 0/24", 19f, MetaUIHelper.TextGold, TextAlignmentOptions.Center, FontStyles.Bold);
         bagCountText.enableAutoSizing = true;
         bagCountText.fontSizeMin = 13f;
         bagCountText.fontSizeMax = 19f;
+
+        // Nút Dọn Đồ Nhanh đối xứng ở góc trên phải của khung túi
+        quickCleanBagBtn = MetaUIHelper.CreateButton(
+            itemStorage,
+            "QuickCleanBagBtn",
+            "CLEAN",
+            19f,
+            MetaUIHelper.BtnGoldAction,
+            out quickCleanBagLabel,
+            out quickCleanBagBg,
+            "btn_gold");
+        RectTransform cleanRt = quickCleanBagBtn.GetComponent<RectTransform>();
+        cleanRt.anchorMin = new Vector2(1f, 1f);
+        cleanRt.anchorMax = new Vector2(1f, 1f);
+        cleanRt.pivot = new Vector2(1f, 1f);
+        cleanRt.sizeDelta = new Vector2(184f, 42f);
+        cleanRt.anchoredPosition = new Vector2(-36f, -6f);
+        if (quickCleanBagLabel != null)
+        {
+            quickCleanBagLabel.enableAutoSizing = true;
+            quickCleanBagLabel.fontSizeMin = 13f;
+            quickCleanBagLabel.fontSizeMax = 19f;
+        }
+        quickCleanBagBtn.onClick.AddListener(OpenQuickCleanPopup);
     }
 
     private SlotVisual BindSlotVisual(Transform root, UnityEngine.Events.UnityAction onClick)
@@ -222,8 +312,8 @@ public class EquipmentTabController : MonoBehaviour
         {
             icon.preserveAspect = true;
             RectTransform iconRt = icon.rectTransform;
-            iconRt.anchorMin = new Vector2(0.14f, 0.28f);
-            iconRt.anchorMax = new Vector2(0.86f, 0.88f);
+            iconRt.anchorMin = new Vector2(0.14f, 0.30f);
+            iconRt.anchorMax = new Vector2(0.86f, 0.90f);
             iconRt.offsetMin = Vector2.zero;
             iconRt.offsetMax = Vector2.zero;
         }
@@ -360,22 +450,24 @@ public class EquipmentTabController : MonoBehaviour
             }
         }
 
-        // 3. Dòng nhắc tối giản không khung nặng nề phía dưới bệ đá
+        // 3. Dòng nhắc gọn có nền mờ nhẹ để dễ đọc trên nền đá dưới bệ Hero
+        UnityEngine.UI.Image hintPill = MetaUIHelper.CreatePanel(showcaseRt, "HintPill", new Color(0.05f, 0.07f, 0.12f, 0.56f), false);
+        hintPill.rectTransform.anchorMin = new Vector2(0.14f, 0.015f);
+        hintPill.rectTransform.anchorMax = new Vector2(0.86f, 0.095f);
+        hintPill.rectTransform.offsetMin = Vector2.zero;
+        hintPill.rectTransform.offsetMax = Vector2.zero;
+
         heroHintText = MetaUIHelper.CreateText(
-            showcaseRt,
+            hintPill.transform,
             "HintTxt",
             "Tap any gear to inspect",
-            17f,
-            new Color(0.86f, 0.90f, 0.95f, 0.72f),
+            16f,
+            new Color(0.90f, 0.93f, 0.98f, 0.92f),
             TextAlignmentOptions.Center,
             FontStyles.Normal);
-        heroHintText.rectTransform.anchorMin = new Vector2(0.04f, 0.02f);
-        heroHintText.rectTransform.anchorMax = new Vector2(0.96f, 0.11f);
-        heroHintText.rectTransform.offsetMin = Vector2.zero;
-        heroHintText.rectTransform.offsetMax = Vector2.zero;
         heroHintText.enableAutoSizing = true;
         heroHintText.fontSizeMin = 12f;
-        heroHintText.fontSizeMax = 17f;
+        heroHintText.fontSizeMax = 16f;
         heroHintText.enableWordWrapping = false;
     }
 
@@ -546,6 +638,7 @@ public class EquipmentTabController : MonoBehaviour
     {
         if (detailPopupOverlay == null) return;
         CloseHeroStatsPopup(playSound: false);
+        CloseQuickCleanPopup(playSound: false);
 
         isDetailPopupOpen = true;
         detailPopupOverlay.SetActive(true);
@@ -700,11 +793,248 @@ public class EquipmentTabController : MonoBehaviour
         isHeroStatsPopupOpen = false;
     }
 
+    private void BuildQuickCleanPopup()
+    {
+        Transform existing = transform.Find("QuickCleanPopupOverlay");
+        if (existing != null) Destroy(existing.gameObject);
+
+        quickCleanPopupOverlay = new GameObject("QuickCleanPopupOverlay");
+        quickCleanPopupOverlay.transform.SetParent(transform, false);
+        RectTransform overlayRt = quickCleanPopupOverlay.AddComponent<RectTransform>();
+        overlayRt.anchorMin = Vector2.zero;
+        overlayRt.anchorMax = Vector2.one;
+        overlayRt.offsetMin = Vector2.zero;
+        overlayRt.offsetMax = Vector2.zero;
+
+        UnityEngine.UI.Image scrim = quickCleanPopupOverlay.AddComponent<UnityEngine.UI.Image>();
+        scrim.sprite = MetaUIHelper.GetWhiteSprite();
+        scrim.color = new Color(0.02f, 0.03f, 0.07f, 0.74f);
+        scrim.raycastTarget = true;
+
+        UnityEngine.UI.Button scrimBtn = quickCleanPopupOverlay.AddComponent<UnityEngine.UI.Button>();
+        scrimBtn.transition = Selectable.Transition.None;
+        scrimBtn.onClick.AddListener(() => CloseQuickCleanPopup(playSound: true));
+
+        quickCleanCardRect = MetaUIHelper.CreateFramedCard(
+            quickCleanPopupOverlay.transform,
+            "QuickCleanCard",
+            MetaUIHelper.CardBgDark,
+            MetaUIHelper.CardBorderGold,
+            14f,
+            "panel_equip_detail");
+        quickCleanCardRect.anchorMin = new Vector2(0.5f, 0.5f);
+        quickCleanCardRect.anchorMax = new Vector2(0.5f, 0.5f);
+        quickCleanCardRect.pivot = new Vector2(0.5f, 0.5f);
+        quickCleanCardRect.sizeDelta = new Vector2(760f, 620f);
+        quickCleanCardRect.anchoredPosition = new Vector2(0f, 35f);
+
+        UnityEngine.UI.Image cardImg = quickCleanCardRect.GetComponent<UnityEngine.UI.Image>();
+        if (cardImg != null) cardImg.raycastTarget = true;
+
+        Transform fill = quickCleanCardRect.Find("Fill");
+        if (fill != null)
+        {
+            UnityEngine.UI.Image fillImg = fill.GetComponent<UnityEngine.UI.Image>();
+            if (fillImg != null) fillImg.raycastTarget = true;
+        }
+
+        UnityEngine.UI.Button closeBtn = MetaUIHelper.CreateButton(
+            fill != null ? fill : quickCleanCardRect,
+            "CloseCleanBtn",
+            "X",
+            24f,
+            MetaUIHelper.BtnCrimsonAction,
+            out _,
+            out _,
+            "btn_crimson");
+        RectTransform closeRt = closeBtn.GetComponent<RectTransform>();
+        closeRt.anchorMin = new Vector2(1f, 1f);
+        closeRt.anchorMax = new Vector2(1f, 1f);
+        closeRt.pivot = new Vector2(1f, 1f);
+        closeRt.sizeDelta = new Vector2(56f, 56f);
+        closeRt.anchoredPosition = new Vector2(-14f, -14f);
+        closeBtn.onClick.AddListener(() => CloseQuickCleanPopup(playSound: true));
+
+        TextMeshProUGUI hdr = MetaUIHelper.CreateText(fill, "CleanHeaderTxt", "QUICK CLEAN BAG", 30f, MetaUIHelper.TextGold, TextAlignmentOptions.Center, FontStyles.Bold);
+        hdr.rectTransform.anchorMin = new Vector2(0.08f, 0.85f);
+        hdr.rectTransform.anchorMax = new Vector2(0.92f, 0.96f);
+        hdr.rectTransform.offsetMin = Vector2.zero;
+        hdr.rectTransform.offsetMax = Vector2.zero;
+
+        quickCleanSubText = MetaUIHelper.CreateText(
+            fill,
+            "CleanSubTxt",
+            "Protects all Equipped gear & upgraded Lv.2+ items",
+            19f,
+            MetaUIHelper.TextCyan,
+            TextAlignmentOptions.Center,
+            FontStyles.Normal);
+        quickCleanSubText.rectTransform.anchorMin = new Vector2(0.06f, 0.76f);
+        quickCleanSubText.rectTransform.anchorMax = new Vector2(0.94f, 0.84f);
+        quickCleanSubText.rectTransform.offsetMin = Vector2.zero;
+        quickCleanSubText.rectTransform.offsetMax = Vector2.zero;
+        quickCleanSubText.enableAutoSizing = true;
+        quickCleanSubText.fontSizeMin = 13f;
+        quickCleanSubText.fontSizeMax = 19f;
+
+        BagCleanFilter[] filters =
+        {
+            BagCleanFilter.CommonOnly,
+            BagCleanFilter.CommonAndRare,
+            BagCleanFilter.NonLegendaryLv1,
+            BagCleanFilter.WeakerAndDuplicates
+        };
+        string[] skins = { "btn_blue", "btn_blue", "btn_gold", "btn_crimson" };
+        Color[] fallbacks = { MetaUIHelper.BtnBlueAction, MetaUIHelper.BtnBlueAction, MetaUIHelper.BtnGoldAction, MetaUIHelper.BtnCrimsonAction };
+
+        for (int i = 0; i < filters.Length; i++)
+        {
+            BagCleanFilter capturedFilter = filters[i];
+            UnityEngine.UI.Button btn = MetaUIHelper.CreateButton(
+                fill,
+                $"CleanOptBtn_{i}",
+                "",
+                21f,
+                fallbacks[i],
+                out TextMeshProUGUI lbl,
+                out UnityEngine.UI.Image bg,
+                skins[i]);
+
+            float yTop = 0.72f - i * 0.168f;
+            float yBot = yTop - 0.138f;
+            RectTransform brt = btn.GetComponent<RectTransform>();
+            brt.anchorMin = new Vector2(0.06f, yBot);
+            brt.anchorMax = new Vector2(0.94f, yTop);
+            brt.offsetMin = Vector2.zero;
+            brt.offsetMax = Vector2.zero;
+
+            if (lbl != null)
+            {
+                lbl.enableAutoSizing = true;
+                lbl.fontSizeMin = 14f;
+                lbl.fontSizeMax = 21f;
+                lbl.lineSpacing = 2f;
+            }
+
+            btn.onClick.AddListener(() => OnQuickCleanOptionClicked(capturedFilter));
+            quickCleanOptionBtns[i] = btn;
+            quickCleanOptionBgs[i] = bg;
+            quickCleanOptionLabels[i] = lbl;
+        }
+
+        quickCleanPopupOverlay.SetActive(false);
+        isQuickCleanPopupOpen = false;
+    }
+
+    private void OpenQuickCleanPopup()
+    {
+        if (quickCleanPopupOverlay == null) return;
+        AudioManager.Instance?.PlaySoundButtonClick();
+        CloseDetailPopup(playSound: false);
+        CloseHeroStatsPopup(playSound: false);
+
+        isQuickCleanPopupOpen = true;
+        quickCleanPopupOverlay.SetActive(true);
+        quickCleanPopupOverlay.transform.SetAsLastSibling();
+        RefreshQuickCleanPopupContent();
+
+        if (quickCleanCardRect != null)
+        {
+            quickCleanCardRect.DOKill();
+            quickCleanCardRect.localScale = Vector3.one * 0.88f;
+            quickCleanCardRect.DOScale(Vector3.one, 0.18f).SetEase(Ease.OutBack).SetUpdate(true);
+        }
+    }
+
+    private void CloseQuickCleanPopup(bool playSound)
+    {
+        if (playSound && isQuickCleanPopupOpen)
+        {
+            AudioManager.Instance?.PlaySoundButtonClick();
+        }
+        isQuickCleanPopupOpen = false;
+        if (quickCleanCardRect != null) quickCleanCardRect.DOKill();
+        if (quickCleanPopupOverlay != null) quickCleanPopupOverlay.SetActive(false);
+    }
+
+    private void RefreshQuickCleanPopupContent()
+    {
+        SecureGameData data = DataManager.Instance?.GameData;
+        if (data == null) return;
+
+        if (quickCleanSubText != null)
+        {
+            quickCleanSubText.text = $"Bag {data.BagCount}/{SecureGameData.MAX_BAG_CAPACITY}  •  Protects Equipped & Lv.2+ Gear";
+        }
+
+        BagCleanFilter[] filters =
+        {
+            BagCleanFilter.CommonOnly,
+            BagCleanFilter.CommonAndRare,
+            BagCleanFilter.NonLegendaryLv1,
+            BagCleanFilter.WeakerAndDuplicates
+        };
+        string[] titles =
+        {
+            "SELL COMMON (Lv.1)",
+            "SELL COMMON + RARE (Lv.1)",
+            "SELL ALL NON-S TRASH (Lv.1)",
+            "SELL WEAKER & DUPES (Lv.1 · incl. S-Dupes)"
+        };
+        string[] skins = { "btn_blue", "btn_blue", "btn_gold", "btn_crimson" };
+        Color[] fallbacks = { MetaUIHelper.BtnBlueAction, MetaUIHelper.BtnBlueAction, MetaUIHelper.BtnGoldAction, MetaUIHelper.BtnCrimsonAction };
+
+        for (int i = 0; i < filters.Length; i++)
+        {
+            MetaProgressionSystem.PreviewQuickClean(data, filters[i], out int cnt, out int gold);
+            if (quickCleanOptionLabels[i] != null)
+            {
+                quickCleanOptionLabels[i].text = cnt > 0
+                    ? $"{titles[i]}\n<size=85%><color=#FDE047>{cnt} item(s)  →  +{gold} G</color></size>"
+                    : $"{titles[i]}\n<size=82%><color=#94A3B8>Nothing to clean</color></size>";
+            }
+            if (quickCleanOptionBgs[i] != null)
+            {
+                MetaUIHelper.SetButtonSkin(
+                    quickCleanOptionBgs[i],
+                    cnt > 0 ? skins[i] : "btn_disabled",
+                    cnt > 0 ? fallbacks[i] : MetaUIHelper.BtnDisabled);
+            }
+            if (quickCleanOptionBtns[i] != null)
+            {
+                quickCleanOptionBtns[i].interactable = cnt > 0;
+            }
+        }
+    }
+
+    private void OnQuickCleanOptionClicked(BagCleanFilter filter)
+    {
+        bool ok = MetaProgressionSystem.TryQuickCleanBag(filter, out int soldCount, out _, out string feedback);
+        if (ok && soldCount > 0)
+        {
+            AudioManager.Instance?.PlayWaveClear();
+            if (quickCleanCardRect != null)
+            {
+                quickCleanCardRect.DOKill();
+                quickCleanCardRect.localScale = Vector3.one;
+                quickCleanCardRect.DOPunchScale(Vector3.one * 0.04f, 0.22f, 6, 0.6f).SetUpdate(true);
+            }
+        }
+        else
+        {
+            AudioManager.Instance?.PlaySoundButtonClick();
+        }
+
+        MetaUIHelper.ShowToast(this, transform, ref toastRoutine, feedback, ok);
+        Refresh();
+    }
+
     private void OpenHeroStatsPopup()
     {
         if (heroStatsPopupOverlay == null) return;
         AudioManager.Instance?.PlaySoundButtonClick();
         CloseDetailPopup(playSound: false);
+        CloseQuickCleanPopup(playSound: false);
 
         isHeroStatsPopupOpen = true;
         heroStatsPopupOverlay.SetActive(true);
@@ -800,13 +1130,13 @@ public class EquipmentTabController : MonoBehaviour
         RectTransform rt = panel.AddComponent<RectTransform>();
         rt.anchorMin = Vector2.zero;
         rt.anchorMax = Vector2.one;
-        rt.offsetMin = new Vector2(36f, 24f);
-        rt.offsetMax = new Vector2(-34f, -24f);
+        rt.offsetMin = new Vector2(36f, 18f);
+        rt.offsetMax = new Vector2(-34f, -18f);
 
         // Vùng chữ bên trái (78% bề rộng): tông trắng sạch gọn 2 dòng sát nhau cân giữa theo chiều dọc
         statsRow1Text = MetaUIHelper.CreateText(panel.transform, "StatsRow1", "", 27f, Color.white, TextAlignmentOptions.MidlineLeft, FontStyles.Bold);
-        statsRow1Text.rectTransform.anchorMin = new Vector2(0f, 0.50f);
-        statsRow1Text.rectTransform.anchorMax = new Vector2(0.79f, 0.96f);
+        statsRow1Text.rectTransform.anchorMin = new Vector2(0f, 0.52f);
+        statsRow1Text.rectTransform.anchorMax = new Vector2(0.79f, 0.94f);
         statsRow1Text.rectTransform.offsetMin = Vector2.zero;
         statsRow1Text.rectTransform.offsetMax = Vector2.zero;
         statsRow1Text.enableAutoSizing = true;
@@ -815,7 +1145,7 @@ public class EquipmentTabController : MonoBehaviour
         statsRow1Text.enableWordWrapping = false;
 
         statsRow2Text = MetaUIHelper.CreateText(panel.transform, "StatsRow2", "", 20f, new Color(0.86f, 0.90f, 0.95f, 0.94f), TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
-        statsRow2Text.rectTransform.anchorMin = new Vector2(0f, 0.04f);
+        statsRow2Text.rectTransform.anchorMin = new Vector2(0f, 0.08f);
         statsRow2Text.rectTransform.anchorMax = new Vector2(0.79f, 0.48f);
         statsRow2Text.rectTransform.offsetMin = Vector2.zero;
         statsRow2Text.rectTransform.offsetMax = Vector2.zero;
@@ -838,7 +1168,7 @@ public class EquipmentTabController : MonoBehaviour
         btnRt.anchorMin = new Vector2(1f, 0.5f);
         btnRt.anchorMax = new Vector2(1f, 0.5f);
         btnRt.pivot = new Vector2(1f, 0.5f);
-        btnRt.sizeDelta = new Vector2(158f, 70f);
+        btnRt.sizeDelta = new Vector2(154f, 64f);
         btnRt.anchoredPosition = Vector2.zero;
         statsBtn.onClick.AddListener(OpenHeroStatsPopup);
     }
@@ -1045,6 +1375,24 @@ public class EquipmentTabController : MonoBehaviour
             bagCountText.color = full ? new Color(1f, 0.42f, 0.42f, 1f) : MetaUIHelper.TextGold;
         }
 
+        if (quickCleanBagBtn != null)
+        {
+            MetaProgressionSystem.PreviewQuickClean(data, BagCleanFilter.WeakerAndDuplicates, out int dupeCnt, out _);
+            MetaProgressionSystem.PreviewQuickClean(data, BagCleanFilter.NonLegendaryLv1, out int nonSCnt, out _);
+            int cleanableCnt = Mathf.Max(dupeCnt, nonSCnt);
+            if (quickCleanBagLabel != null)
+            {
+                quickCleanBagLabel.text = cleanableCnt > 0 ? $"CLEAN ({cleanableCnt})" : "CLEAN";
+            }
+            if (quickCleanBagBg != null)
+            {
+                MetaUIHelper.SetButtonSkin(
+                    quickCleanBagBg,
+                    cleanableCnt > 0 ? "btn_gold" : "btn_navy",
+                    cleanableCnt > 0 ? MetaUIHelper.BtnGoldAction : new Color(0.14f, 0.18f, 0.28f, 0.92f));
+            }
+        }
+
         // 1. 6 ô trang bị đang mặc
         int equippedCount = 0;
         for (int slot = 0; slot < equippedSlots.Length; slot++)
@@ -1154,7 +1502,7 @@ public class EquipmentTabController : MonoBehaviour
         if (statsRow1Text != null)
         {
             string mpPart = total.StartBattleMana > 0f ? $"   <color=#A8B6C8>MP</color> +{Mathf.RoundToInt(total.StartBattleMana)}" : "";
-            statsRow1Text.text = $"<color=#A8B6C8>HP</color> {total.MaxHealth:0.#}   <color=#A8B6C8>SHD</color> {total.Shield:0.#}   <color=#A8B6C8>DMG</color> {total.Damage:0.#}{mpPart}";
+            statsRow1Text.text = $"<color=#A8B6C8>HP</color> {Mathf.RoundToInt(total.MaxHealth)}   <color=#A8B6C8>SHD</color> {Mathf.RoundToInt(total.Shield)}   <color=#A8B6C8>DMG</color> {Mathf.RoundToInt(total.Damage)}{mpPart}";
         }
         if (statsRow2Text != null)
         {
@@ -1168,7 +1516,7 @@ public class EquipmentTabController : MonoBehaviour
                 activeSets.Add($"{shortSet} {tier}pc");
             }
 
-            string baseSec = $"Crit {total.CritRate:0.#}%  ·  CDmg {total.CritDamage:0.#}%  ·  Dodge {total.Dodge:0.#}%";
+            string baseSec = $"Crit {Mathf.RoundToInt(total.CritRate)}%  ·  CDmg {Mathf.RoundToInt(total.CritDamage)}%  ·  Dodge {Mathf.RoundToInt(total.Dodge)}%";
             statsRow2Text.text = activeSets.Count > 0
                 ? $"{baseSec}  ·  {string.Join(" + ", activeSets)}"
                 : baseSec;
@@ -1177,6 +1525,10 @@ public class EquipmentTabController : MonoBehaviour
         if (isHeroStatsPopupOpen)
         {
             RefreshHeroStatsPopupContent();
+        }
+        if (isQuickCleanPopupOpen)
+        {
+            RefreshQuickCleanPopupContent();
         }
 
         // 4. Popup chi tiết trang bị đang chọn (chỉ cập nhật khi mở Popup)

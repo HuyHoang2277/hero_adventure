@@ -22,36 +22,36 @@ AnimationClip:
     curve:
     - time: 0
       value: {fileID: -1263106786, guid: 3c71d45a5d6ad86418ee11503046c345, type: 3}
-    - time: 0.0625
+    - time: 0.090909091
       value: {fileID: 1733223146, guid: 3c71d45a5d6ad86418ee11503046c345, type: 3}
-    - time: 0.125
+    - time: 0.18181818
       value: {fileID: -82931832, guid: 3c71d45a5d6ad86418ee11503046c345, type: 3}
-    - time: 0.1875
+    - time: 0.27272727
       value: {fileID: -591023176, guid: 3c71d45a5d6ad86418ee11503046c345, type: 3}
-    - time: 0.25
+    - time: 0.36363636
       value: {fileID: 2072824964, guid: 3c71d45a5d6ad86418ee11503046c345, type: 3}
-    - time: 0.3125
+    - time: 0.45454545
       value: {fileID: 1215387956, guid: 3c71d45a5d6ad86418ee11503046c345, type: 3}
-    - time: 0.375
+    - time: 0.54545455
       value: {fileID: -140129000, guid: 3c71d45a5d6ad86418ee11503046c345, type: 3}
-    - time: 0.4375
+    - time: 0.63636364
       value: {fileID: 2126470283, guid: 3c71d45a5d6ad86418ee11503046c345, type: 3}
-    - time: 0.5
+    - time: 0.72727273
       value: {fileID: 261371111, guid: 3c71d45a5d6ad86418ee11503046c345, type: 3}
-    - time: 0.5625
+    - time: 0.81818182
       value: {fileID: 33561550, guid: 3c71d45a5d6ad86418ee11503046c345, type: 3}
-    - time: 0.625
+    - time: 0.90909091
       value: {fileID: 2122393565, guid: 3c71d45a5d6ad86418ee11503046c345, type: 3}
-    - time: 0.6875
+    - time: 1
       value: {fileID: 1357282978, guid: 3c71d45a5d6ad86418ee11503046c345, type: 3}
-    - time: 0.75
+    - time: 1.0909091
       value: {fileID: 747015687, guid: 3c71d45a5d6ad86418ee11503046c345, type: 3}
     attribute: m_Sprite
     path: 
     classID: 212
     script: {fileID: 0}
     flags: 2
-  m_SampleRate: 16
+  m_SampleRate: 11
   m_WrapMode: 0
   m_Bounds:
     m_Center: {x: 0, y: 0, z: 0}
@@ -86,7 +86,7 @@ AnimationClip:
     m_AdditiveReferencePoseClip: {fileID: 0}
     m_AdditiveReferencePoseTime: 0
     m_StartTime: 0
-    m_StopTime: 0.8125
+    m_StopTime: 1.1818182
     m_OrientationOffsetY: 0
     m_Level: 0
     m_CycleOffset: 0

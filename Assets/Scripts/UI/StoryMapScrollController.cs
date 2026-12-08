@@ -585,7 +585,7 @@ public class StoryMapScrollController : MonoBehaviour
         dock.anchorMin = new Vector2(0.5f, 0f);
         dock.anchorMax = new Vector2(0.5f, 0f);
         dock.pivot = new Vector2(0.5f, 0f);
-        dock.sizeDelta = new Vector2(920f, 74f);
+        dock.sizeDelta = new Vector2(980f, 74f);
         dock.anchoredPosition = new Vector2(0f, 22f);
 
         Transform dockFill = dock.Find("Fill");
@@ -633,6 +633,29 @@ public class StoryMapScrollController : MonoBehaviour
             quickJumpBgs.Add(bg);
             quickJumpLabels.Add(lbl);
         }
+
+        // Nut STORY gon mau vang ben phai dock de mo xem lai Prologue / 4 Boss / Epilogue
+        UnityEngine.UI.Button storyBtn = MetaUIHelper.CreateButton(
+            pillRow.transform,
+            "StoryArchiveBtn",
+            "STORY",
+            18f,
+            MetaUIHelper.BtnGoldAction,
+            out TextMeshProUGUI storyLbl,
+            out _,
+            "btn_gold");
+        if (storyLbl != null)
+        {
+            storyLbl.enableAutoSizing = true;
+            storyLbl.fontSizeMin = 13f;
+            storyLbl.fontSizeMax = 18f;
+            storyLbl.enableWordWrapping = false;
+        }
+        storyBtn.onClick.AddListener(() =>
+        {
+            AudioManager.Instance?.PlaySoundButtonClick();
+            StoryDialogueOverlay.ShowArchive();
+        });
     }
 
     public void RefreshAll(bool scrollToFrontier)

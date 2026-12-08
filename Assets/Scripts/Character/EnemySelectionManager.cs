@@ -41,11 +41,12 @@ public class EnemySelectionManager : MonoBehaviour
         }
 
         ObserverManager<EventID>.PostEvent(EventID.OnEnemyTargetSelectionRequired);
+        FirstBattleTutorialOverlay.NotifyTargetSelectionRequired();
 
         Enemy selectedEnemy = null;
         while (selectedEnemy == null)
         {
-            if (BattleManager.Instance != null && BattleManager.Instance.CurrentState == GameState.Paused)
+            if (StoryDialogueOverlay.IsPlaying || DevTestMenuOverlay.IsPanelOpen || (BattleManager.Instance != null && BattleManager.Instance.CurrentState == GameState.Paused))
             {
                 yield return null;
                 continue;
@@ -78,6 +79,7 @@ public class EnemySelectionManager : MonoBehaviour
         }
 
         ObserverManager<EventID>.PostEvent(EventID.OnEnemyTargetSelected, selectedEnemy);
+        FirstBattleTutorialOverlay.NotifyTargetSelected();
 
         _isSelecting = false;
         onSelected?.Invoke(selectedEnemy);

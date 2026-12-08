@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   displayName: Shadow Gorgon
   bossSkillType: 0
-  maxHealth: 185
+  maxHealth: 162
   baseShield: 22
   baseBlockRate: 11
   baseDamage: 22

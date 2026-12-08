@@ -20,7 +20,7 @@ MonoBehaviour:
   twoStarHPThreshold: 30
   threeStarHPThreshold: 60
   starConditionTexts:
-  - Win Level
+  - Win level
   - HP > 30%
   - HP > 60%
   levelDifficultyMultiplier: 1
@@ -28,6 +28,6 @@ MonoBehaviour:
   PossibleEnemies:
   - {fileID: 11400000, guid: 3678d96dfa1858f45916931e654f01f7, type: 2}
   BossEnemy: {fileID: 0}
-  GoldReward: 50
+  GoldReward: 60
   DiamondReward: 2
-  ExpReward: 100
+  ExpReward: 110

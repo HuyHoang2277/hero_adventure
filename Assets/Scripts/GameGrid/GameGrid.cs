@@ -571,6 +571,11 @@ public class GameGrid : MonoBehaviour
             foreach (Gem gem in allMatchedGems)
             {
                 if (gem.IsBurning) gem.SetBurning(0, playExtinguishFx: true);
+                if (gem.IsSoulCorrupted)
+                {
+                    if (isPlayer) _purifiedSoulGemPositions.Add(gem.transform.position);
+                    gem.SetSoulCorrupted(0, playPurifyFx: isPlayer);
+                }
                 GemData gemData = gem.GetGemData();
                 if (gemData != null)
                 {
@@ -590,6 +595,11 @@ public class GameGrid : MonoBehaviour
             foreach (Gem gem in extraBlastedGems)
             {
                 if (gem.IsBurning) gem.SetBurning(0, playExtinguishFx: true);
+                if (gem.IsSoulCorrupted)
+                {
+                    if (isPlayer) _purifiedSoulGemPositions.Add(gem.transform.position);
+                    gem.SetSoulCorrupted(0, playPurifyFx: isPlayer);
+                }
                 GemData gemData = gem.GetGemData();
                 if (gemData != null)
                 {
@@ -895,8 +905,6 @@ public class GameGrid : MonoBehaviour
 
     public IEnumerator ShuffleRoutine()
     {
-        Debug.Log("[GameGrid] No valid moves detected! Shuffling board cleanly...");
-
         GemData[,] newData = GenerateValidBoardData();
 
         for (int x = 0; x < gridSize; x++)
@@ -1334,8 +1342,92 @@ public class GameGrid : MonoBehaviour
         onDetonated?.Invoke(detonated);
     }
 
+    private readonly List<Vector3> _purifiedSoulGemPositions = new List<Vector3>(8);
+
+    public List<Vector3> ConsumePurifiedSoulGemPositions()
+    {
+        if (_purifiedSoulGemPositions.Count == 0) return null;
+        List<Vector3> copy = new List<Vector3>(_purifiedSoulGemPositions);
+        _purifiedSoulGemPositions.Clear();
+        return copy;
+    }
+
+    public int ApplyBossSoulCorruptHazard(int count, int turns, List<Vector3> corruptedWorldPositions = null)
+    {
+        if (gridGems == null || count <= 0 || turns <= 0) return 0;
+
+        List<Gem> candidates = new List<Gem>(gridSize * gridSize);
+        for (int x = 0; x < gridSize; x++)
+        {
+            for (int y = 0; y < gridSize; y++)
+            {
+                Gem g = gridGems[x, y];
+                if (g != null && !g.IsLocked && !g.IsBurning && !g.IsSoulCorrupted) candidates.Add(g);
+            }
+        }
+
+        int corrupted = 0;
+        Color soulCol = new Color(0.28f, 0.90f, 1.00f, 1f);
+        for (int i = 0; i < count && candidates.Count > 0; i++)
+        {
+            int idx = UnityEngine.Random.Range(0, candidates.Count);
+            Gem pick = candidates[idx];
+            candidates.RemoveAt(idx);
+
+            pick.SetSoulCorrupted(turns);
+            corrupted++;
+            corruptedWorldPositions?.Add(pick.transform.position);
+            pick.transform.DOPunchScale(Vector3.one * 0.24f, 0.24f);
+            CombatVFXManager.Instance?.PlayGemBurst(pick.transform.position, soulCol, 8);
+        }
+
+        return corrupted;
+    }
+
+    public bool HasAnySoulCorruptedGems()
+    {
+        if (gridGems == null) return false;
+        for (int x = 0; x < gridSize; x++)
+            for (int y = 0; y < gridSize; y++)
+                if (gridGems[x, y] != null && gridGems[x, y].IsSoulCorrupted) return true;
+        return false;
+    }
+
+    public IEnumerator TickAndCollectSoulCorruptedGemsRoutine(System.Action<List<Vector3>> onSiphoned)
+    {
+        List<Vector3> siphoned = new List<Vector3>(8);
+        if (gridGems == null)
+        {
+            onSiphoned?.Invoke(siphoned);
+            yield break;
+        }
+
+        Color soulCol = new Color(0.32f, 0.92f, 1.00f, 1f);
+        for (int x = 0; x < gridSize; x++)
+        {
+            for (int y = 0; y < gridSize; y++)
+            {
+                Gem g = gridGems[x, y];
+                if (g == null || !g.IsSoulCorrupted) continue;
+
+                siphoned.Add(g.transform.position);
+                g.transform.DOPunchScale(Vector3.one * 0.20f, 0.20f);
+                CombatVFXManager.Instance?.PlayGemBurst(g.transform.position, soulCol, 7);
+                g.SetSoulCorrupted(g.SoulCorruptTurns - 1, playPurifyFx: false);
+            }
+        }
+
+        if (siphoned.Count > 0)
+        {
+            yield return new WaitForSeconds(0.18f);
+        }
+
+        onSiphoned?.Invoke(siphoned);
+    }
+
     public void ClearAllLocks()
     {
+        _purifiedSoulGemPositions.Clear();
         if (gridGems == null) return;
         for (int x = 0; x < gridSize; x++)
         {
@@ -1345,6 +1437,7 @@ public class GameGrid : MonoBehaviour
                 {
                     if (gridGems[x, y].IsLocked) gridGems[x, y].SetLocked(0);
                     if (gridGems[x, y].IsBurning) gridGems[x, y].SetBurning(0);
+                    if (gridGems[x, y].IsSoulCorrupted) gridGems[x, y].SetSoulCorrupted(0);
                 }
             }
         }

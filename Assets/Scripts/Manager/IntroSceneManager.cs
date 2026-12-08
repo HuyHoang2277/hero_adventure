@@ -105,7 +105,6 @@ public class IntroSceneManager : MonoBehaviour
 
     private void OnQuitClicked()
     {
-        Debug.Log("Quit button clicked. Exiting application...");
         Application.Quit();
 #if UNITY_EDITOR
         UnityEditor.EditorApplication.isPlaying = false;

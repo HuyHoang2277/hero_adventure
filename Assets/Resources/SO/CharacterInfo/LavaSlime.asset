@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   displayName: Hell Hound
   bossSkillType: 0
-  maxHealth: 96
+  maxHealth: 88
   baseShield: 6
   baseBlockRate: 7
   baseDamage: 14

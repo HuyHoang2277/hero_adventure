@@ -14,10 +14,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   displayName: Stone Golem
   bossSkillType: 0
-  maxHealth: 270
-  baseShield: 30
+  maxHealth: 215
+  baseShield: 22
   baseBlockRate: 10
-  baseDamage: 21
+  baseDamage: 18.5
   baseCritRate: 10
   baseCritDamage: 50
   characterAnim: {fileID: 9100000, guid: 9a3e6ab488746db46918c87cb9c5e1b5, type: 2}

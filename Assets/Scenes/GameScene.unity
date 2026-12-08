@@ -4581,7 +4581,7 @@ SpriteRenderer:
   m_SortingLayerID: 1427444091
   m_SortingLayer: 5
   m_SortingOrder: 5
-  m_Sprite: {fileID: -1064851996, guid: dcd3e5f7ea5238d409475d61f50b1581, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 6287299894d9422439c3cb9b479a5c0c, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
@@ -7169,7 +7169,7 @@ SpriteRenderer:
   m_SortingLayerID: 869599237
   m_SortingLayer: 3
   m_SortingOrder: 0
-  m_Sprite: {fileID: -1064851996, guid: dcd3e5f7ea5238d409475d61f50b1581, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 6287299894d9422439c3cb9b479a5c0c, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
@@ -7190,7 +7190,7 @@ Animator:
   m_GameObject: {fileID: 722919998}
   m_Enabled: 1
   m_Avatar: {fileID: 0}
-  m_Controller: {fileID: 9100000, guid: 48e82a589ce2d3d469827598ab6cc977, type: 2}
+  m_Controller: {fileID: 9100000, guid: c381c699494379248a53ea3f909e760b, type: 2}
   m_CullingMode: 0
   m_UpdateMode: 0
   m_ApplyRootMotion: 0
@@ -9704,7 +9704,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 1337723488, guid: 1af141895c85d704baf40938ded0407d, type: 3}
+  m_Sprite: {fileID: 0}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -10529,7 +10529,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: b38f0cf13cea23a419cad81f9e574aab, type: 3}
+  m_Sprite: {fileID: 0}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -10679,7 +10679,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: -996158338, guid: 1af141895c85d704baf40938ded0407d, type: 3}
+  m_Sprite: {fileID: 0}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -12005,7 +12005,7 @@ SpriteRenderer:
   m_SortingLayerID: 1427444091
   m_SortingLayer: 5
   m_SortingOrder: 5
-  m_Sprite: {fileID: -1064851996, guid: dcd3e5f7ea5238d409475d61f50b1581, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 6287299894d9422439c3cb9b479a5c0c, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
@@ -13459,7 +13459,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 8a6c202c6b04c7f40bc01036daf9d2b5, type: 3}
+  m_Sprite: {fileID: 0}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -21316,7 +21316,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: 78769735c19a59e4c8980f63a7cf674e, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 6788741822c346799426ae78cb63b798, type: 3}
   m_Type: 2
   m_PreserveAspect: 0
   m_FillCenter: 1
@@ -21703,7 +21703,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: -366186757, guid: 1af141895c85d704baf40938ded0407d, type: 3}
+  m_Sprite: {fileID: 0}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1

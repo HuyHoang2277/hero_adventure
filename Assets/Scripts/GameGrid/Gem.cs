@@ -9,8 +9,10 @@ public class Gem : MonoBehaviour
     private Tween _lockGlowTween;
     private Tween _burnGlowTween;
     private Tween _burnFlameTween;
+    private Tween _soulGlowTween;
     private int _lockedTurns = 0;
     private int _burningTurns = 0;
+    private int _soulCorruptTurns = 0;
     private Color _lockAccentColor = new Color(0.76f, 0.34f, 1.00f, 1f);
     private SpriteRenderer _lockGlowOverlay;
     private SpriteRenderer _lockOverlay;
@@ -18,19 +20,27 @@ public class Gem : MonoBehaviour
     private SpriteRenderer _burnGlowOverlay;
     private SpriteRenderer _burnFlameOverlay;
     private SpriteRenderer _burnBadgeOverlay;
+    private SpriteRenderer _soulGlowOverlay;
+    private SpriteRenderer _soulIconOverlay;
+    private SpriteRenderer _soulBadgeOverlay;
 
     private static Sprite s_cachedChainLockSprite;
     private static Sprite s_cachedGlowBorderSprite;
     private static Sprite s_cachedBurnGlowSprite;
     private static Sprite s_cachedBurnFlameSprite;
+    private static Sprite s_cachedSoulGlowSprite;
+    private static Sprite s_cachedSoulSkullSprite;
     private static Sprite[] s_cachedDigitBadgeSprites;
     private static Sprite[] s_cachedBurnDigitBadgeSprites;
+    private static Sprite[] s_cachedSoulDigitBadgeSprites;
 
     public Vector2Int gridPosition { get; set; }
     public int LockedTurns => _lockedTurns;
     public bool IsLocked => _lockedTurns > 0;
     public int BurningTurns => _burningTurns;
     public bool IsBurning => _burningTurns > 0;
+    public int SoulCorruptTurns => _soulCorruptTurns;
+    public bool IsSoulCorrupted => _soulCorruptTurns > 0;
 
     public void SetGridPosition(Vector2Int gridPos)
     {
@@ -696,11 +706,290 @@ public class Gem : MonoBehaviour
         return sp;
     }
 
+    public void SetSoulCorrupted(int turns, bool playPurifyFx = false)
+    {
+        bool wasCorrupted = _soulCorruptTurns > 0;
+        _soulCorruptTurns = Mathf.Max(0, turns);
+
+        if (_soulCorruptTurns > 0)
+        {
+            EnsureSoulOverlay();
+
+            if (_soulGlowOverlay != null)
+            {
+                _soulGlowOverlay.gameObject.SetActive(true);
+                _soulGlowOverlay.color = new Color(0.38f, 0.94f, 1.00f, 0.95f);
+                _soulGlowTween?.Kill();
+                _soulGlowTween = _soulGlowOverlay
+                    .DOFade(0.76f, 0.60f)
+                    .SetEase(Ease.InOutSine)
+                    .SetLoops(-1, LoopType.Yoyo);
+            }
+
+            if (_soulIconOverlay != null)
+            {
+                _soulIconOverlay.gameObject.SetActive(true);
+                _soulIconOverlay.color = Color.white;
+                _soulIconOverlay.transform.DOKill();
+                _soulIconOverlay.transform.localScale = Vector3.one;
+            }
+
+            if (_soulBadgeOverlay != null)
+            {
+                _soulBadgeOverlay.gameObject.SetActive(true);
+                _soulBadgeOverlay.sprite = GetOrCreateSoulDigitBadgeSprite(_soulCorruptTurns);
+                _soulBadgeOverlay.color = Color.white;
+                _soulBadgeOverlay.transform.DOKill();
+                _soulBadgeOverlay.transform.localScale = Vector3.one;
+            }
+        }
+        else
+        {
+            _soulGlowTween?.Kill();
+            _soulGlowTween = null;
+
+            if (_soulGlowOverlay != null) _soulGlowOverlay.gameObject.SetActive(false);
+            if (_soulIconOverlay != null)
+            {
+                _soulIconOverlay.transform.DOKill();
+                _soulIconOverlay.transform.localScale = Vector3.one;
+                _soulIconOverlay.gameObject.SetActive(false);
+            }
+            if (_soulBadgeOverlay != null)
+            {
+                _soulBadgeOverlay.transform.DOKill();
+                _soulBadgeOverlay.transform.localScale = Vector3.one;
+                _soulBadgeOverlay.gameObject.SetActive(false);
+            }
+            if (_spriteRenderer != null && !IsLocked) _spriteRenderer.color = Color.white;
+
+            if (wasCorrupted && playPurifyFx && gameObject.activeInHierarchy)
+            {
+                CombatVFXManager.Instance?.PlayGemBurst(transform.position, new Color(0.55f, 0.98f, 1.00f, 1f), 9);
+            }
+        }
+    }
+
+    private void EnsureSoulOverlay()
+    {
+        if (_soulIconOverlay != null) return;
+
+        int layerId = _spriteRenderer != null ? _spriteRenderer.sortingLayerID : 0;
+        int baseOrder = _spriteRenderer != null ? _spriteRenderer.sortingOrder : 8;
+
+        // 1. Khung viền bo góc xanh linh hồn - tím hắc ám gọn sạch ôm quanh viên ngọc (đứng yên, không phồng xẹp)
+        GameObject glowObj = new GameObject("BossSoulGlow");
+        glowObj.transform.SetParent(transform, false);
+        glowObj.transform.localPosition = Vector3.zero;
+        glowObj.transform.localScale = Vector3.one;
+        _soulGlowOverlay = glowObj.AddComponent<SpriteRenderer>();
+        _soulGlowOverlay.sprite = GetOrCreateSoulGlowSprite();
+        _soulGlowOverlay.sortingLayerID = layerId;
+        _soulGlowOverlay.sortingOrder = baseOrder + 1;
+        glowObj.SetActive(false);
+
+        // 2. Icon đầu lâu linh hồn pixel 16x16 đặt gọn góc trái dưới
+        GameObject iconObj = new GameObject("BossSoulSkull");
+        iconObj.transform.SetParent(transform, false);
+        iconObj.transform.localPosition = new Vector3(-0.21f, -0.21f, 0f);
+        iconObj.transform.localScale = Vector3.one;
+        _soulIconOverlay = iconObj.AddComponent<SpriteRenderer>();
+        _soulIconOverlay.sprite = GetOrCreateSoulSkullSprite();
+        _soulIconOverlay.sortingLayerID = layerId;
+        _soulIconOverlay.sortingOrder = baseOrder + 3;
+        iconObj.SetActive(false);
+
+        // 3. Badge đếm ngược 18x18 nền chàm viền xanh ngọc ở góc phải trên
+        GameObject badgeObj = new GameObject("BossSoulTurnBadge");
+        badgeObj.transform.SetParent(transform, false);
+        badgeObj.transform.localPosition = new Vector3(0.21f, 0.21f, 0f);
+        badgeObj.transform.localScale = Vector3.one;
+        _soulBadgeOverlay = badgeObj.AddComponent<SpriteRenderer>();
+        _soulBadgeOverlay.sprite = GetOrCreateSoulDigitBadgeSprite(2);
+        _soulBadgeOverlay.sortingLayerID = layerId;
+        _soulBadgeOverlay.sortingOrder = baseOrder + 3;
+        badgeObj.SetActive(false);
+    }
+
+    private static Sprite GetOrCreateSoulGlowSprite()
+    {
+        if (s_cachedSoulGlowSprite != null) return s_cachedSoulGlowSprite;
+
+        const int s = 48;
+        Texture2D tex = new Texture2D(s, s, TextureFormat.RGBA32, false)
+        {
+            filterMode = FilterMode.Bilinear,
+            wrapMode = TextureWrapMode.Clamp
+        };
+
+        float half = (s - 1) * 0.5f;
+        float boxExtent = 19.0f;
+        float cornerR = 6.5f;
+
+        for (int y = 0; y < s; y++)
+        {
+            for (int x = 0; x < s; x++)
+            {
+                float qx = Mathf.Abs(x - half) - (boxExtent - cornerR);
+                float qy = Mathf.Abs(y - half) - (boxExtent - cornerR);
+                float outside = Mathf.Sqrt(Mathf.Max(qx, 0f) * Mathf.Max(qx, 0f) + Mathf.Max(qy, 0f) * Mathf.Max(qy, 0f));
+                float inside = Mathf.Min(Mathf.Max(qx, qy), 0f);
+                float sdf = outside + inside - cornerR;
+
+                float coreLine = Mathf.Exp(-Mathf.Pow(sdf / 1.45f, 2f));
+                float outerGlow = Mathf.Exp(-Mathf.Pow(sdf / 3.6f, 2f)) * 0.62f;
+                float alpha = Mathf.Clamp01(Mathf.Max(coreLine, outerGlow));
+
+                Color col = Color.Lerp(
+                    new Color(0.46f, 0.16f, 0.96f, alpha),
+                    new Color(0.54f, 0.98f, 1.00f, alpha),
+                    coreLine);
+                tex.SetPixel(x, y, col);
+            }
+        }
+        tex.Apply();
+        s_cachedSoulGlowSprite = Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 64f);
+        s_cachedSoulGlowSprite.name = "ProceduralSoulRoundedFrame";
+        return s_cachedSoulGlowSprite;
+    }
+
+    private static Sprite GetOrCreateSoulSkullSprite()
+    {
+        if (s_cachedSoulSkullSprite != null) return s_cachedSoulSkullSprite;
+
+        // Icon đầu lâu có sừng nhỏ pixel-art 16x16 khớp mặt Quỷ Vương xanh linh hồn
+        string[] art = new string[]
+        {
+            "..K..........K..",
+            ".KCK..KKKK..KCK.",
+            ".KCKKCCCCCCKKCK.",
+            "..KCCWWWWWWCCK..",
+            "..KCCWWCCWWCCK..",
+            "..KCWCCCCCCWCK..",
+            "..KCCKKCCKKCCK..",
+            "..KCCKKCCKKCCK..",
+            "..KCCCCCCCCCCK..",
+            "...KCCCKKCCCK...",
+            "...KCCCCCCCCK...",
+            "....KCKCKCKK....",
+            "....KCKCKCK.....",
+            ".....KKKKK......",
+            "................",
+            "................"
+        };
+
+        const int s = 16;
+        Texture2D tex = new Texture2D(s, s, TextureFormat.RGBA32, false)
+        {
+            filterMode = FilterMode.Point,
+            wrapMode = TextureWrapMode.Clamp
+        };
+
+        Color clear = new Color(0f, 0f, 0f, 0f);
+        Color colK = new Color(0.08f, 0.04f, 0.18f, 1f);
+        Color colC = new Color(0.18f, 0.84f, 0.98f, 1f);
+        Color colW = new Color(0.76f, 0.98f, 1.00f, 1f);
+
+        for (int row = 0; row < s; row++)
+        {
+            int y = (s - 1) - row;
+            for (int x = 0; x < s; x++)
+            {
+                char ch = art[row][x];
+                Color c = ch == 'K' ? colK
+                    : ch == 'C' ? colC
+                    : ch == 'W' ? colW
+                    : clear;
+                tex.SetPixel(x, y, c);
+            }
+        }
+
+        tex.Apply();
+        s_cachedSoulSkullSprite = Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 58f);
+        s_cachedSoulSkullSprite.name = "ProceduralSoulSkullIcon";
+        return s_cachedSoulSkullSprite;
+    }
+
+    private static Sprite GetOrCreateSoulDigitBadgeSprite(int digit)
+    {
+        if (s_cachedSoulDigitBadgeSprites == null)
+        {
+            s_cachedSoulDigitBadgeSprites = new Sprite[10];
+        }
+
+        int d = Mathf.Clamp(digit, 0, 9);
+        if (s_cachedSoulDigitBadgeSprites[d] != null) return s_cachedSoulDigitBadgeSprites[d];
+
+        const int s = 18;
+        Texture2D tex = new Texture2D(s, s, TextureFormat.RGBA32, false)
+        {
+            filterMode = FilterMode.Point,
+            wrapMode = TextureWrapMode.Clamp
+        };
+
+        Color clear = new Color(0f, 0f, 0f, 0f);
+        Color outerBlack = new Color(0.06f, 0.03f, 0.14f, 1f);
+        Color border = new Color(0.32f, 0.94f, 1.00f, 1f);
+        Color fill = new Color(0.24f, 0.10f, 0.50f, 1f);
+        Color fg = new Color(0.95f, 0.99f, 1.00f, 1f);
+
+        float c = (s - 1) * 0.5f;
+        for (int y = 0; y < s; y++)
+        {
+            for (int x = 0; x < s; x++)
+            {
+                float r = Mathf.Sqrt((x - c) * (x - c) + (y - c) * (y - c));
+                if (r > 8.5f) tex.SetPixel(x, y, clear);
+                else if (r > 7.4f) tex.SetPixel(x, y, outerBlack);
+                else if (r > 6.1f) tex.SetPixel(x, y, border);
+                else tex.SetPixel(x, y, fill);
+            }
+        }
+
+        string[][] glyphs = new string[][]
+        {
+            new[] { "111", "101", "101", "101", "111" },
+            new[] { "010", "110", "010", "010", "111" },
+            new[] { "111", "001", "111", "100", "111" },
+            new[] { "111", "001", "111", "001", "111" },
+            new[] { "101", "101", "111", "001", "001" },
+            new[] { "111", "100", "111", "001", "111" },
+            new[] { "111", "100", "111", "101", "111" },
+            new[] { "111", "001", "001", "010", "010" },
+            new[] { "111", "101", "111", "101", "111" },
+            new[] { "111", "101", "111", "001", "111" }
+        };
+
+        string[] g = glyphs[d];
+        for (int row = 0; row < 5; row++)
+        {
+            for (int col = 0; col < 3; col++)
+            {
+                if (g[row][col] == '1')
+                {
+                    int px = 6 + col * 2;
+                    int py = 13 - row * 2;
+                    tex.SetPixel(px, py, fg);
+                    tex.SetPixel(px + 1, py, fg);
+                    tex.SetPixel(px, py - 1, fg);
+                    tex.SetPixel(px + 1, py - 1, fg);
+                }
+            }
+        }
+
+        tex.Apply();
+        Sprite sp = Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 58f);
+        sp.name = $"ProceduralSoulTurnBadge_{d}";
+        s_cachedSoulDigitBadgeSprites[d] = sp;
+        return sp;
+    }
+
     public void Init(GemData data, Vector2Int gridPos)
     {
         StopHintPulse();
         SetLocked(0);
         SetBurning(0);
+        SetSoulCorrupted(0);
         _gemData = data;
         gridPosition = gridPos;
         transform.localScale = Vector3.one;
@@ -717,6 +1006,7 @@ public class Gem : MonoBehaviour
         StopHintPulse();
         SetLocked(0);
         SetBurning(0);
+        SetSoulCorrupted(0);
     }
 
     public GemData GetGemData() => _gemData;
