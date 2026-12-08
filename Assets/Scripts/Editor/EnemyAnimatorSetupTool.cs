@@ -119,7 +119,123 @@ public static class EnemyAnimatorSetupTool
                 targetSoName: "ShadowOrc",
                 displayName: "Shadow Gorgon",
                 ppu: 92f,
-                shadowScale: new Vector2(0.76f, 0.28f))
+                shadowScale: new Vector2(0.76f, 0.28f)),
+
+            // Chapter 3 – Boss Rồng Đỏ -> CrimsonDragon (192x80, PPU=38, dài ~1.87u, cao Idle ~1.05u / cánh ~1.45u, tách sạch khỏi quái giữa)
+            new EnemyPackSpec
+            {
+                FolderName = "CrimsonDragon",
+                TextureFolder = "Assets/Texture2D/CharacterAsset/CrimsonDragon",
+                FrameW = 192,
+                FrameH = 80,
+                Ppu = 38f,
+                Pivot = new Vector2(0.5f, ComputeFloorPivotY(80, 38f)),
+                AutoCenterFrame0PivotX = false,
+                Clips = new ClipSpec[]
+                {
+                    new ClipSpec { FileName = "Idle.png",   StateName = "Idle",        Fps = 8f,  Loop = true },
+                    new ClipSpec { FileName = "Walk.png",   StateName = "Walk",        Fps = 10f, Loop = true },
+                    new ClipSpec { FileName = "Attack.png", StateName = "BaseAttack",  Fps = 12f, Loop = false },
+                    new ClipSpec { FileName = "Attack.png", StateName = "CritAttack",  Fps = 15f, Loop = false },
+                    new ClipSpec { FileName = "Breath.png", StateName = "SkillAttack", Fps = 10f, Loop = false },
+                    new ClipSpec { FileName = "Idle.png",   StateName = "Block",       Fps = 10f, Loop = false, MaxFrames = 3 },
+                    new ClipSpec { FileName = "Hurt.png",   StateName = "Hurt",        Fps = 12f, Loop = false },
+                    new ClipSpec { FileName = "Death.png",  StateName = "Die",         Fps = 12f, Loop = false }
+                },
+                TargetSoName = "CrimsonDragonBoss",
+                DisplayName = "Crimson Dragon",
+                VisualScale = 1.0f,
+                NeedsShadow = true,
+                ShadowOffset = new Vector2(0f, TargetFloorLocalY),
+                ShadowScale = new Vector2(1.26f, 0.36f)
+            },
+
+            // Chapter 3 – Magma Fiend -> HellBeast (96x160, PPU=66, cao Idle ~0.98u, chân đúng sàn -0.36)
+            new EnemyPackSpec
+            {
+                FolderName = "HellBeast",
+                TextureFolder = "Assets/Texture2D/CharacterAsset/HellBeast",
+                FrameW = 96,
+                FrameH = 160,
+                Ppu = 66f,
+                Pivot = new Vector2(0.5f, ComputeFloorPivotY(160, 66f)),
+                AutoCenterFrame0PivotX = false,
+                Clips = new ClipSpec[]
+                {
+                    new ClipSpec { FileName = "Idle.png",   StateName = "Idle",        Fps = 9f,  Loop = true },
+                    new ClipSpec { FileName = "Walk.png",   StateName = "Walk",        Fps = 11f, Loop = true },
+                    new ClipSpec { FileName = "Attack.png", StateName = "BaseAttack",  Fps = 10f, Loop = false },
+                    new ClipSpec { FileName = "Burn.png",   StateName = "CritAttack",  Fps = 12f, Loop = false },
+                    new ClipSpec { FileName = "Burn.png",   StateName = "SkillAttack", Fps = 12f, Loop = false },
+                    new ClipSpec { FileName = "Idle.png",   StateName = "Block",       Fps = 10f, Loop = false, MaxFrames = 3 },
+                    new ClipSpec { FileName = "Hurt.png",   StateName = "Hurt",        Fps = 12f, Loop = false },
+                    new ClipSpec { FileName = "Death.png",  StateName = "Die",         Fps = 12f, Loop = false }
+                },
+                TargetSoName = "LavaOrc",
+                DisplayName = "Magma Fiend",
+                VisualScale = 1.0f,
+                NeedsShadow = true,
+                ShadowOffset = new Vector2(0f, TargetFloorLocalY),
+                ShadowScale = new Vector2(0.84f, 0.30f)
+            },
+
+            // Chapter 3 – Hell Hound -> HellHound (72x48, PPU=42, cao Idle ~0.57u, chân đúng sàn -0.36)
+            new EnemyPackSpec
+            {
+                FolderName = "HellHound",
+                TextureFolder = "Assets/Texture2D/CharacterAsset/HellHound",
+                FrameW = 72,
+                FrameH = 48,
+                Ppu = 42f,
+                Pivot = new Vector2(0.5f, ComputeFloorPivotY(48, 42f)),
+                AutoCenterFrame0PivotX = false,
+                Clips = new ClipSpec[]
+                {
+                    new ClipSpec { FileName = "Idle.png",   StateName = "Idle",        Fps = 9f,  Loop = true },
+                    new ClipSpec { FileName = "Walk.png",   StateName = "Walk",        Fps = 12f, Loop = true },
+                    new ClipSpec { FileName = "Attack.png", StateName = "BaseAttack",  Fps = 12f, Loop = false },
+                    new ClipSpec { FileName = "Attack.png", StateName = "CritAttack",  Fps = 15f, Loop = false },
+                    new ClipSpec { FileName = "Attack.png", StateName = "SkillAttack", Fps = 15f, Loop = false },
+                    new ClipSpec { FileName = "Idle.png",   StateName = "Block",       Fps = 10f, Loop = false, MaxFrames = 3 },
+                    new ClipSpec { FileName = "Hurt.png",   StateName = "Hurt",        Fps = 12f, Loop = false },
+                    new ClipSpec { FileName = "Death.png",  StateName = "Die",         Fps = 12f, Loop = false }
+                },
+                TargetSoName = "LavaSlime",
+                DisplayName = "Hell Hound",
+                VisualScale = 1.0f,
+                NeedsShadow = true,
+                ShadowOffset = new Vector2(0f, TargetFloorLocalY),
+                ShadowScale = new Vector2(0.82f, 0.26f)
+            },
+
+            // Chapter 3 – Ember Skull -> FireSkull (104x120, PPU=112, bay lơ lửng phía trên bóng chân -0.36)
+            new EnemyPackSpec
+            {
+                FolderName = "FireSkull",
+                TextureFolder = "Assets/Texture2D/CharacterAsset/FireSkull",
+                FrameW = 104,
+                FrameH = 120,
+                Ppu = 112f,
+                Pivot = new Vector2(0.5f, ComputeFloorPivotY(120, 112f)),
+                AutoCenterFrame0PivotX = false,
+                Clips = new ClipSpec[]
+                {
+                    new ClipSpec { FileName = "Idle.png",   StateName = "Idle",        Fps = 11f, Loop = true },
+                    new ClipSpec { FileName = "Walk.png",   StateName = "Walk",        Fps = 14f, Loop = true },
+                    new ClipSpec { FileName = "Attack.png", StateName = "BaseAttack",  Fps = 14f, Loop = false },
+                    new ClipSpec { FileName = "Attack.png", StateName = "CritAttack",  Fps = 16f, Loop = false },
+                    new ClipSpec { FileName = "Attack.png", StateName = "SkillAttack", Fps = 16f, Loop = false },
+                    new ClipSpec { FileName = "Idle.png",   StateName = "Block",       Fps = 11f, Loop = false, MaxFrames = 3 },
+                    new ClipSpec { FileName = "Hurt.png",   StateName = "Hurt",        Fps = 12f, Loop = false },
+                    new ClipSpec { FileName = "Death.png",  StateName = "Die",         Fps = 12f, Loop = false }
+                },
+                TargetSoName = "EmberSkeleton",
+                DisplayName = "Ember Skull",
+                VisualScale = 1.0f,
+                NeedsShadow = true,
+                ShadowOffset = new Vector2(0f, TargetFloorLocalY),
+                ShadowScale = new Vector2(0.68f, 0.24f)
+            }
         };
 
         int builtCount = 0;
@@ -162,13 +278,22 @@ public static class EnemyAnimatorSetupTool
             summaryLines.Add("• DemonKingBoss.asset → gỡ trùng BringerOfDeath, tạm về placeholder chờ sprite Boss cuối riêng");
         }
 
-        // Cắt luôn strip VFX 16 frame của chiêu Spell BringerOfDeath (để Resources.LoadAll<Sprite> sẵn sàng)
+        // Cắt luôn strip VFX 16 frame của chiêu Spell BringerOfDeath và 3 frame DragonFireball
         const string spellVfxPath = "Assets/Resources/VFX/BringerOfDeath_Spell.png";
         if (AssetDatabase.LoadAssetAtPath<Texture2D>(spellVfxPath) != null)
         {
             if (ConfigureAndSliceSheet(spellVfxPath, 64, 64, 32f, new Vector2(0.5f, 0.0f)))
             {
                 summaryLines.Add("• BringerOfDeath_Spell.png → cắt 16 frame VFX Spell (64×64, PPU=32, bottom-center)");
+            }
+        }
+
+        const string fireballVfxPath = "Assets/Resources/VFX/DragonFireball.png";
+        if (AssetDatabase.LoadAssetAtPath<Texture2D>(fireballVfxPath) != null)
+        {
+            if (ConfigureAndSliceSheet(fireballVfxPath, 64, 48, 40f, new Vector2(0.5f, 0.5f)))
+            {
+                summaryLines.Add("• DragonFireball.png → cắt 3 frame VFX cầu lửa Rồng Đỏ (64×48, PPU=40)");
             }
         }
 

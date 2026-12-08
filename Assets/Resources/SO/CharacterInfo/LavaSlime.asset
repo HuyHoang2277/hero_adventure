@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f5d7c8093ca04a54e8868385ec2de9fb, type: 3}
   m_Name: LavaSlime
   m_EditorClassIdentifier: 
-  displayName: Magma Slime
+  displayName: Hell Hound
   bossSkillType: 0
   maxHealth: 96
   baseShield: 6
@@ -20,11 +20,11 @@ MonoBehaviour:
   baseDamage: 14
   baseCritRate: 10
   baseCritDamage: 55
-  characterAnim: {fileID: 9100000, guid: a5f31a162b14bf94d93564973e91b2a4, type: 2}
-  defaultCharacterSprite: {fileID: -609422779, guid: 17d3f336f648cc84e8e91cb12e0cc66b, type: 3}
-  portraitSprite: {fileID: 0}
-  spriteTint: {r: 1, g: 0.48, b: 0.24, a: 1}
+  characterAnim: {fileID: 9100000, guid: dbb36258a4ab0d347b3e5f8b68d01d2f, type: 2}
+  defaultCharacterSprite: {fileID: -161108597, guid: bb2401f5918deab4eb5909c626dbb9bc, type: 3}
+  portraitSprite: {fileID: -161108597, guid: bb2401f5918deab4eb5909c626dbb9bc, type: 3}
+  spriteTint: {r: 1, g: 1, b: 1, a: 1}
   visualScaleMultiplier: 1
-  needsRuntimeShadow: 0
-  shadowLocalOffset: {x: 0, y: -0.37}
-  shadowLocalScale: {x: 0.76, y: 0.24}
+  needsRuntimeShadow: 1
+  shadowLocalOffset: {x: 0, y: -0.36}
+  shadowLocalScale: {x: 0.82, y: 0.26}

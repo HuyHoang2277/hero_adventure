@@ -628,7 +628,9 @@ public class BattleManager : Singleton<BattleManager>
         }
 
         int spawnCount = Mathf.Min(enemiesToSpawn.Count, spawnPoints.Length);
-        Vector3[] alignedPositions = BuildAlignedEnemyPositions(spawnCount);
+        bool hasWideBoss = isBoss && spawnCount > 0 && enemiesToSpawn[spawnCount - 1] != null
+            && enemiesToSpawn[spawnCount - 1].bossSkillType == BossSkillArchetype.DragonInferno;
+        Vector3[] alignedPositions = BuildAlignedEnemyPositions(spawnCount, hasWideBoss);
         currentWaveSpawnPositions = alignedPositions;
         currentWaveInitialEnemyCount = spawnCount;
 
@@ -649,7 +651,7 @@ public class BattleManager : Singleton<BattleManager>
     /// <summary>
     /// Chuẩn hóa đội hình 1-3 quái nằm trên cùng một đường ngang (bằng trục Y của Player) và cách đều nhau.
     /// </summary>
-    private Vector3[] BuildAlignedEnemyPositions(int count)
+    private Vector3[] BuildAlignedEnemyPositions(int count, bool hasWideBoss = false)
     {
         float groundY = (player != null) ? player.InitialSpawnY : 2.15f;
         float minX = float.MaxValue;
@@ -681,16 +683,35 @@ public class BattleManager : Singleton<BattleManager>
         }
         else if (count == 2)
         {
-            float halfGap = Mathf.Clamp(span * 0.28f, 0.48f, 0.60f);
-            positions[0] = new Vector3(centerX - halfGap, groundY, 0f);
-            positions[1] = new Vector3(centerX + halfGap, groundY, 0f);
+            if (hasWideBoss)
+            {
+                // Nới rộng khoảng trống cho Boss thân ngang dài (Rồng Đỏ) không đè vào quái trước mặt
+                positions[0] = new Vector3(0.65f, groundY, 0f);
+                positions[1] = new Vector3(2.26f, groundY, 0f);
+            }
+            else
+            {
+                float halfGap = Mathf.Clamp(span * 0.28f, 0.48f, 0.60f);
+                positions[0] = new Vector3(centerX - halfGap, groundY, 0f);
+                positions[1] = new Vector3(centerX + halfGap, groundY, 0f);
+            }
         }
         else
         {
-            for (int i = 0; i < count; i++)
+            if (hasWideBoss && count == 3)
             {
-                float t = (float)i / (count - 1);
-                positions[i] = new Vector3(Mathf.Lerp(minX, maxX, t), groundY, 0f);
+                // Đẩy 2 lính sang trái (vẫn cách Hero -2.25 tới 2.30u) và chừa 1.36u riêng cho Rồng Đỏ
+                positions[0] = new Vector3(0.05f, groundY, 0f);
+                positions[1] = new Vector3(1.08f, groundY, 0f);
+                positions[2] = new Vector3(2.44f, groundY, 0f);
+            }
+            else
+            {
+                for (int i = 0; i < count; i++)
+                {
+                    float t = (float)i / (count - 1);
+                    positions[i] = new Vector3(Mathf.Lerp(minX, maxX, t), groundY, 0f);
+                }
             }
         }
 
@@ -1078,7 +1099,9 @@ public class BattleManager : Singleton<BattleManager>
                             Color bannerColor = new Color(0.76f, 0.16f, 0.14f, 0.94f);
                             Color popupColor = new Color(1f, 0.34f, 0.18f, 1f);
                             bool useRangedSpellCast = false;
+                            bool useDragonBreathCast = false;
                             int postSkillLockCount = 0;
+                            int postSkillBurnCount = 0;
                             Color postSkillLockTint = new Color(0.76f, 0.34f, 1.00f, 1f);
 
                             switch (bossArchetype)
@@ -1103,16 +1126,15 @@ public class BattleManager : Singleton<BattleManager>
 
                                 case BossSkillArchetype.DragonInferno:
                                 {
-                                    // Ch.3 Boss Rồng Lửa: Xuyên 20% Khiên + Khóa lửa 3 ô ngọc + Sát thương nặng 1.90x
-                                    int lockCount = Mathf.Max(3, bossLockTileCount + 1);
-                                    Color emberTint = new Color(1.00f, 0.42f, 0.14f, 1f);
-                                    int locked = gameGrid != null ? gameGrid.ApplyBossLockHazard(lockCount, bossLockDurationTurns, emberTint) : 0;
-                                    skillPierce = Mathf.Clamp(enemySunder + 0.20f, 0f, 0.75f);
-                                    skillDmgMult = Mathf.Max(bossSkillDamageMultiplier + 0.15f, 1.90f);
-                                    bannerText = $"DRAGON INFERNO!  PIERCE 20% · {locked} GEMS LOCKED";
+                                    // Ch.3 Boss Rồng Đỏ: Đứng phun lửa tầm xa (1.65x DMG, xuyên 15% Khiên) + đốt 3 Ngọc Cháy hẹn giờ 2 lượt
+                                    useDragonBreathCast = true;
+                                    postSkillBurnCount = 3;
+                                    skillPierce = Mathf.Clamp(enemySunder + 0.15f, 0f, 0.75f);
+                                    skillDmgMult = Mathf.Min(bossSkillDamageMultiplier, 1.65f);
+                                    bannerText = $"DRAGON INFERNO!  PIERCE 15% · {postSkillBurnCount} BURNING GEMS (2T)";
                                     skillPopupLabel = "INFERNO!";
-                                    bannerColor = new Color(0.82f, 0.20f, 0.08f, 0.95f);
-                                    popupColor = new Color(1f, 0.38f, 0.12f, 1f);
+                                    bannerColor = new Color(0.82f, 0.20f, 0.08f, 0.96f);
+                                    popupColor = new Color(1f, 0.42f, 0.12f, 1f);
                                     break;
                                 }
 
@@ -1196,6 +1218,17 @@ public class BattleManager : Singleton<BattleManager>
                                     shieldBreakBonusDamageRatio,
                                     shieldBreakWeakenRatio));
                             }
+                            else if (useDragonBreathCast)
+                            {
+                                yield return StartCoroutine(skillCaster.PerformDragonBreathSkillSequence(
+                                    player,
+                                    skillDmgMult,
+                                    skillPopupLabel,
+                                    popupColor,
+                                    skillPierce,
+                                    shieldBreakBonusDamageRatio,
+                                    shieldBreakWeakenRatio));
+                            }
                             else
                             {
                                 yield return StartCoroutine(skillCaster.PerformSkillAttackSequence(
@@ -1211,6 +1244,24 @@ public class BattleManager : Singleton<BattleManager>
                             if (postSkillLockCount > 0 && gameGrid != null && !player.IsDead())
                             {
                                 gameGrid.ApplyBossLockHazard(postSkillLockCount, bossLockDurationTurns, postSkillLockTint);
+                            }
+
+                            if (postSkillBurnCount > 0 && gameGrid != null && !player.IsDead())
+                            {
+                                List<Vector3> ignitedPos = new List<Vector3>(postSkillBurnCount);
+                                gameGrid.ApplyBossBurnHazard(postSkillBurnCount, 2, ignitedPos);
+                                if (CombatVFXManager.Instance != null)
+                                {
+                                    Color fireCol = new Color(1.00f, 0.44f, 0.10f, 1f);
+                                    for (int bi = 0; bi < ignitedPos.Count; bi++)
+                                    {
+                                        CombatVFXManager.Instance.PlayEmberBoltEffect(
+                                            skillCaster.transform.position + new Vector3(-0.6f, 0.2f, 0f),
+                                            ignitedPos[bi],
+                                            fireCol,
+                                            0.26f);
+                                    }
+                                }
                             }
                         }
                         else
@@ -1294,9 +1345,22 @@ public class BattleManager : Singleton<BattleManager>
 
             if (currentActionPoints <= 0 && !player.IsDead())
             {
-                // Chỉ giảm số lượt khóa ngọc và Weaken sau khi người chơi thực sự hoàn tất lượt của mình
+                // Chỉ giảm số lượt khóa ngọc, Ngọc Cháy và Weaken sau khi người chơi thực sự hoàn tất lượt của mình
                 gameGrid?.TickLockedGems();
                 player.TickWeakenTurn();
+
+                if (gameGrid != null && gameGrid.HasAnyBurningGems())
+                {
+                    yield return StartCoroutine(ResolveBurningGemDetonationsRoutine());
+                }
+
+                if (player == null || player.IsDead())
+                {
+                    currentState = GameState.Finished;
+                    gameplayUIManager?.ShowGameOver(player);
+                    yield break;
+                }
+
                 StartCoroutine(EnemyTurnRoutine());
             }
             else if (!player.IsDead())
@@ -1318,6 +1382,106 @@ public class BattleManager : Singleton<BattleManager>
                 gameplayUIManager?.ShowGameOver(player);
             }
         }
+    }
+
+    private IEnumerator ResolveBurningGemDetonationsRoutine()
+    {
+        if (gameGrid == null || player == null || player.IsDead()) yield break;
+
+        List<GameGrid.DetonatedBurnGem> detonated = null;
+        yield return StartCoroutine(gameGrid.TickAndDetonateBurningGemsRoutine(list => detonated = list));
+
+        if (detonated == null || detonated.Count == 0 || player.IsDead()) yield break;
+
+        Enemy dragon = activeEnemies.Find(e => e != null && !e.IsDead() && e.IsBoss)
+            ?? activeEnemies.Find(e => e != null && !e.IsDead());
+
+        if (AudioManager.Instance != null) AudioManager.Instance.PlayAttackHit();
+
+        Color fireCol = new Color(1.00f, 0.42f, 0.08f, 1f);
+        float maxTotalBurnDmg = Mathf.Max(10f, Mathf.Round(player.CurrentMaxHealth * 0.12f * 10f) / 10f);
+        float totalBurnDmg = 0f;
+        int totalBlastedTiles = 0;
+        int totalCritBuff = 0;
+        int totalShdPct = 0;
+        int totalHealPct = 0;
+        int totalManaGain = 0;
+
+        for (int i = 0; i < detonated.Count; i++)
+        {
+            if (player.IsDead()) break;
+            GameGrid.DetonatedBurnGem bomb = detonated[i];
+            totalBlastedTiles += 1 + bomb.ExtraCrossBlasted;
+
+            CombatVFXManager.Instance?.PlayEmberBoltEffect(bomb.WorldPos, player.transform.position, fireCol, 0.24f);
+
+            // Sát thương nổ cân bằng: 5% MaxHP mỗi bom (xuyên 15% Khiên), trần tổng 12% MaxHP mỗi lượt
+            float remainingCap = Mathf.Max(0f, maxTotalBurnDmg - totalBurnDmg);
+            float burnDmg = Mathf.Min(remainingCap, Mathf.Max(5f, Mathf.Round(player.CurrentMaxHealth * 0.05f * 10f) / 10f));
+            if (burnDmg >= 0.5f)
+            {
+                totalBurnDmg += burnDmg;
+                player.TakeDamage(burnDmg, false, dragon, 0.15f, 0f, 0f);
+            }
+
+            // Buff Rồng vừa phải và có trần, không cộng dồn mana vô hạn từ các ô nổ lan
+            if (dragon != null && !dragon.IsDead())
+            {
+                CombatVFXManager.Instance?.PlayEmberBoltEffect(bomb.WorldPos, dragon.transform.position, new Color(1f, 0.78f, 0.22f, 1f), 0.28f);
+                switch (bomb.GemType)
+                {
+                    case GemType.Damage:
+                    case GemType.CritRate:
+                        if (totalCritBuff < 12)
+                        {
+                            int add = Mathf.Min(6, 12 - totalCritBuff);
+                            dragon.AddCritRate(add);
+                            totalCritBuff += add;
+                        }
+                        break;
+                    case GemType.Shield:
+                    case GemType.Dodge:
+                        if (totalShdPct < 10)
+                        {
+                            int add = Mathf.Min(5, 10 - totalShdPct);
+                            dragon.AddShield(Mathf.Round(dragon.CurrentMaxHealth * (add * 0.01f) * 10f) / 10f);
+                            totalShdPct += add;
+                        }
+                        break;
+                    case GemType.Health:
+                        if (totalHealPct < 6)
+                        {
+                            int add = Mathf.Min(3, 6 - totalHealPct);
+                            dragon.Heal(Mathf.Round(dragon.CurrentMaxHealth * (add * 0.01f) * 10f) / 10f);
+                            totalHealPct += add;
+                        }
+                        break;
+                    case GemType.Mana:
+                        if (totalManaGain < 15)
+                        {
+                            int add = Mathf.Min(10, 15 - totalManaGain);
+                            dragon.AddMana(add, false);
+                            totalManaGain += add;
+                        }
+                        break;
+                }
+            }
+        }
+
+        List<string> tags = new List<string>(6);
+        tags.Add($"{totalBlastedTiles} TILES");
+        tags.Add($"-{Mathf.RoundToInt(totalBurnDmg)} HP");
+        if (totalShdPct > 0) tags.Add($"+{totalShdPct}% SHD");
+        if (totalHealPct > 0) tags.Add($"+{totalHealPct}% HP");
+        if (totalCritBuff > 0) tags.Add($"+{totalCritBuff}% CRIT");
+        if (totalManaGain > 0) tags.Add($"+{totalManaGain} MP");
+
+        gameplayUIManager?.ShowNotificationBanner(
+            $"INFERNO CROSS ({detonated.Count})!  {string.Join(" · ", tags)}",
+            new Color(0.86f, 0.24f, 0.06f, 0.96f),
+            1.25f);
+
+        yield return new WaitForSeconds(0.32f);
     }
 
     private IEnumerator RunOverkillCleave(Enemy killedTarget, float cleaveRatio)

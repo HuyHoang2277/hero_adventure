@@ -570,6 +570,7 @@ public class GameGrid : MonoBehaviour
             // 6. Despawn matched gems + 2D Particle Burst theo màu ngọc
             foreach (Gem gem in allMatchedGems)
             {
+                if (gem.IsBurning) gem.SetBurning(0, playExtinguishFx: true);
                 GemData gemData = gem.GetGemData();
                 if (gemData != null)
                 {
@@ -588,6 +589,7 @@ public class GameGrid : MonoBehaviour
             // 7. Despawn extra blasted gems with punch animation + 2D Particle Burst
             foreach (Gem gem in extraBlastedGems)
             {
+                if (gem.IsBurning) gem.SetBurning(0, playExtinguishFx: true);
                 GemData gemData = gem.GetGemData();
                 if (gemData != null)
                 {
@@ -1130,6 +1132,208 @@ public class GameGrid : MonoBehaviour
         }
     }
 
+    public struct DetonatedBurnGem
+    {
+        public GemType GemType;
+        public Vector3 WorldPos;
+        public int ExtraCrossBlasted;
+    }
+
+    public int ApplyBossBurnHazard(int count, int turns, List<Vector3> ignitedWorldPositions = null)
+    {
+        if (gridGems == null || count <= 0 || turns <= 0) return 0;
+
+        List<Gem> candidates = new List<Gem>(gridSize * gridSize);
+        for (int x = 0; x < gridSize; x++)
+        {
+            for (int y = 0; y < gridSize; y++)
+            {
+                Gem g = gridGems[x, y];
+                if (g != null && !g.IsLocked && !g.IsBurning) candidates.Add(g);
+            }
+        }
+
+        int ignited = 0;
+        Color fireCol = new Color(1.00f, 0.56f, 0.10f, 1f);
+        for (int i = 0; i < count && candidates.Count > 0; i++)
+        {
+            int idx = UnityEngine.Random.Range(0, candidates.Count);
+            Gem pick = candidates[idx];
+            candidates.RemoveAt(idx);
+
+            pick.SetBurning(turns);
+            ignited++;
+            ignitedWorldPositions?.Add(pick.transform.position);
+            pick.transform.DOPunchScale(Vector3.one * 0.28f, 0.26f);
+            CombatVFXManager.Instance?.PlayGemBurst(pick.transform.position, fireCol, 10);
+        }
+
+        return ignited;
+    }
+
+    public bool HasAnyBurningGems()
+    {
+        if (gridGems == null) return false;
+        for (int x = 0; x < gridSize; x++)
+            for (int y = 0; y < gridSize; y++)
+                if (gridGems[x, y] != null && gridGems[x, y].IsBurning) return true;
+        return false;
+    }
+
+    public IEnumerator TickAndDetonateBurningGemsRoutine(System.Action<List<DetonatedBurnGem>> onDetonated)
+    {
+        List<DetonatedBurnGem> detonated = new List<DetonatedBurnGem>();
+        if (gridGems == null)
+        {
+            onDetonated?.Invoke(detonated);
+            yield break;
+        }
+
+        Queue<Gem> bombQueue = new Queue<Gem>();
+        HashSet<Gem> queuedBombs = new HashSet<Gem>();
+        List<Gem> tickingDown = new List<Gem>();
+
+        for (int x = 0; x < gridSize; x++)
+        {
+            for (int y = 0; y < gridSize; y++)
+            {
+                Gem g = gridGems[x, y];
+                if (g == null || !g.IsBurning) continue;
+
+                if (g.BurningTurns > 1)
+                {
+                    tickingDown.Add(g);
+                }
+                else if (queuedBombs.Add(g))
+                {
+                    bombQueue.Enqueue(g);
+                }
+            }
+        }
+
+        if (bombQueue.Count == 0)
+        {
+            // Chưa có bom nào hết giờ -> chỉ đếm ngược các viên còn lại 2 -> 1
+            for (int i = 0; i < tickingDown.Count; i++)
+            {
+                if (tickingDown[i] != null && tickingDown[i].IsBurning)
+                {
+                    tickingDown[i].SetBurning(tickingDown[i].BurningTurns - 1);
+                }
+            }
+            onDetonated?.Invoke(detonated);
+            yield break;
+        }
+
+        // Mở rộng vụ nổ mỗi viên Ngọc Cháy thành chữ thập '+' (tâm + 4 ô kề) và kích nổ dây chuyền nếu chạm bom khác
+        HashSet<Gem> allBlastedGems = new HashSet<Gem>();
+        Vector2Int[] crossDirs = { Vector2Int.up, Vector2Int.down, Vector2Int.left, Vector2Int.right };
+        Color fireCoreCol = new Color(1.00f, 0.62f, 0.12f, 1f);
+        Color fireArmCol = new Color(1.00f, 0.30f, 0.06f, 1f);
+
+        while (bombQueue.Count > 0)
+        {
+            Gem bomb = bombQueue.Dequeue();
+            if (bomb == null) continue;
+
+            allBlastedGems.Add(bomb);
+            int extraCount = 0;
+            Vector2Int bp = bomb.gridPosition;
+
+            for (int d = 0; d < crossDirs.Length; d++)
+            {
+                Vector2Int np = bp + crossDirs[d];
+                if (!IsValidGridPos(np)) continue;
+                Gem neighbor = gridGems[np.x, np.y];
+                if (neighbor == null) continue;
+
+                if (neighbor.IsBurning && queuedBombs.Add(neighbor))
+                {
+                    bombQueue.Enqueue(neighbor);
+                }
+                else if (allBlastedGems.Add(neighbor))
+                {
+                    extraCount++;
+                }
+            }
+
+            GemData gd = bomb.GetGemData();
+            detonated.Add(new DetonatedBurnGem
+            {
+                GemType = gd != null ? gd.gemType : GemType.Damage,
+                WorldPos = bomb.transform.position,
+                ExtraCrossBlasted = extraCount
+            });
+
+            CombatVFXManager.Instance?.PlaySkillBurst(bomb.transform.position, fireCoreCol);
+        }
+
+        // Các viên đang cháy không nằm trong vụ nổ dây chuyền vẫn giảm số lượt bình thường
+        for (int i = 0; i < tickingDown.Count; i++)
+        {
+            Gem g = tickingDown[i];
+            if (g != null && g.IsBurning && !allBlastedGems.Contains(g))
+            {
+                g.SetBurning(g.BurningTurns - 1);
+            }
+        }
+
+        foreach (Gem g in allBlastedGems)
+        {
+            if (g == null) continue;
+            CombatVFXManager.Instance?.PlayGemBurst(g.transform.position, queuedBombs.Contains(g) ? fireCoreCol : fireArmCol, 12);
+
+            g.SetLocked(0);
+            g.SetBurning(0);
+            gridGems[g.gridPosition.x, g.gridPosition.y] = null;
+            g.transform.DOKill();
+            Gem captured = g;
+            captured.transform.DOPunchScale(Vector3.one * 0.44f, 0.12f, 10, 0.9f).OnComplete(() =>
+            {
+                captured.transform.DOScale(Vector3.zero, 0.15f).SetEase(Ease.InBack).OnComplete(() =>
+                {
+                    gemSpawner.DespawnGem(captured);
+                });
+            });
+        }
+
+        CombatVFXManager.Instance?.TriggerCameraShake(0.26f, 0.15f);
+        CombatVFXManager.Instance?.TriggerHaptic(60);
+
+        yield return new WaitForSeconds(0.30f);
+        yield return StartCoroutine(DropAndFillRoutine());
+        yield return new WaitForSeconds(0.30f);
+
+        int cleanupPasses = 0;
+        while (cleanupPasses < 8 && FindAllMatches().Count > 0)
+        {
+            cleanupPasses++;
+            List<List<Gem>> leftoverMatches = FindAllMatches();
+            foreach (var group in leftoverMatches)
+            {
+                foreach (var gem in group)
+                {
+                    if (gem != null)
+                    {
+                        gem.SetBurning(0);
+                        gridGems[gem.gridPosition.x, gem.gridPosition.y] = null;
+                        gemSpawner.DespawnGem(gem);
+                    }
+                }
+            }
+            yield return StartCoroutine(DropAndFillRoutine());
+            yield return new WaitForSeconds(0.18f);
+        }
+
+        if (!HasValidMoves())
+        {
+            ClearAllLocks();
+            yield return StartCoroutine(ShuffleRoutine());
+        }
+
+        onDetonated?.Invoke(detonated);
+    }
+
     public void ClearAllLocks()
     {
         if (gridGems == null) return;
@@ -1137,9 +1341,10 @@ public class GameGrid : MonoBehaviour
         {
             for (int y = 0; y < gridSize; y++)
             {
-                if (gridGems[x, y] != null && gridGems[x, y].IsLocked)
+                if (gridGems[x, y] != null)
                 {
-                    gridGems[x, y].SetLocked(0);
+                    if (gridGems[x, y].IsLocked) gridGems[x, y].SetLocked(0);
+                    if (gridGems[x, y].IsBurning) gridGems[x, y].SetBurning(0);
                 }
             }
         }

@@ -33,6 +33,7 @@ public class CombatVFXManager : MonoBehaviour
     private float hitStopEndRealtime = 0f;
     private HeroBattleVFXData heroBattleVfxData;
     private Sprite[] cachedBringerSpellFrames;
+    private Sprite[] cachedDragonFireballFrames;
     private Sprite cachedBoulderSprite;
     private Sprite cachedShockwaveRingSprite;
     private Coroutine cameraShakeCoroutine;
@@ -449,6 +450,162 @@ public class CombatVFXManager : MonoBehaviour
         }
         cachedBringerSpellFrames = sliced;
         return cachedBringerSpellFrames;
+    }
+
+    public IEnumerator PlayDragonFireballVolleyRoutine(Vector3 dragonPos, Vector3 targetPos, float travelTime = 0.32f)
+    {
+        if (!isActiveAndEnabled) yield break;
+        Sprite[] frames = GetOrLoadDragonFireballFrames();
+        Vector3 mouthPos = dragonPos + new Vector3(-0.72f, 0.24f, 0f);
+        Vector3 hitPos = targetPos + new Vector3(0f, 0.12f, 0f);
+
+        // Bắn nối tiếp 3 quả cầu lửa tạo cảm giác luồng hơi thở rồng dữ dội
+        StartCoroutine(PlaySingleFireballRoutine(frames, mouthPos, hitPos + new Vector3(0f, 0.10f, 0f), travelTime, 1.25f));
+        yield return new WaitForSeconds(0.07f);
+        StartCoroutine(PlaySingleFireballRoutine(frames, mouthPos + new Vector3(0f, -0.06f, 0f), hitPos, travelTime, 1.38f));
+        yield return new WaitForSeconds(0.07f);
+        yield return StartCoroutine(PlaySingleFireballRoutine(frames, mouthPos + new Vector3(0f, 0.04f, 0f), hitPos + new Vector3(0f, -0.06f, 0f), travelTime, 1.18f));
+
+        StartCoroutine(PlayShockwaveRingRoutine(hitPos, new Color(1.00f, 0.44f, 0.10f, 0.94f), 0.30f, 1.55f, 0.28f, "Character", 33));
+        TriggerCameraShake(0.24f, 0.14f);
+    }
+
+    private IEnumerator PlaySingleFireballRoutine(Sprite[] frames, Vector3 fromPos, Vector3 toPos, float travelTime, float scale)
+    {
+        GameObject obj = new GameObject("DragonFireballVFX");
+        obj.transform.position = fromPos;
+        obj.transform.localScale = new Vector3(scale, scale, 1f);
+
+        SpriteRenderer sr = obj.AddComponent<SpriteRenderer>();
+        sr.sortingLayerName = "Character";
+        sr.sortingOrder = 35;
+
+        Vector3 dir = toPos - fromPos;
+        if (dir.sqrMagnitude > 0.001f)
+        {
+            float angle = Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg;
+            obj.transform.rotation = Quaternion.Euler(0f, 0f, angle);
+        }
+
+        Color fireCol = new Color(1.00f, 0.48f, 0.12f, 1f);
+        float dur = Mathf.Max(0.12f, travelTime);
+        float elapsed = 0f;
+        float trailTimer = 0f;
+
+        while (elapsed < dur)
+        {
+            elapsed += Time.deltaTime;
+            trailTimer += Time.deltaTime;
+            float t = Mathf.Clamp01(elapsed / dur);
+            obj.transform.position = Vector3.Lerp(fromPos, toPos, t);
+
+            if (frames != null && frames.Length > 0)
+            {
+                int idx = Mathf.FloorToInt(elapsed * 16f) % frames.Length;
+                sr.sprite = frames[idx];
+            }
+            else
+            {
+                sr.sprite = GetOrCreateShockwaveRingSprite();
+                sr.color = fireCol;
+            }
+
+            if (trailTimer >= 0.045f)
+            {
+                trailTimer = 0f;
+                PlayGemBurst(obj.transform.position, fireCol, 3);
+            }
+            yield return null;
+        }
+
+        PlayGemBurst(toPos, fireCol, 9);
+        Destroy(obj);
+    }
+
+    public void PlayEmberBoltEffect(Vector3 fromPos, Vector3 toPos, Color tint, float travelTime = 0.28f)
+    {
+        if (!isActiveAndEnabled) return;
+        StartCoroutine(PlayEmberBoltRoutine(fromPos, toPos, tint, travelTime));
+    }
+
+    private IEnumerator PlayEmberBoltRoutine(Vector3 fromPos, Vector3 toPos, Color tint, float travelTime)
+    {
+        Sprite[] frames = GetOrLoadDragonFireballFrames();
+        GameObject obj = new GameObject("EmberDetonationBolt");
+        obj.transform.position = fromPos;
+        obj.transform.localScale = new Vector3(0.75f, 0.75f, 1f);
+
+        SpriteRenderer sr = obj.AddComponent<SpriteRenderer>();
+        sr.sortingLayerName = "Gem";
+        sr.sortingOrder = 26;
+        sr.color = Color.Lerp(Color.white, tint, 0.45f);
+
+        Vector3 dir = toPos - fromPos;
+        if (dir.sqrMagnitude > 0.001f)
+        {
+            obj.transform.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg);
+        }
+
+        float dur = Mathf.Max(0.12f, travelTime);
+        float elapsed = 0f;
+        while (elapsed < dur)
+        {
+            elapsed += Time.deltaTime;
+            float t = Mathf.Clamp01(elapsed / dur);
+            Vector3 p = Vector3.Lerp(fromPos, toPos, t);
+            p.y += Mathf.Sin(t * Mathf.PI) * 0.45f;
+            obj.transform.position = p;
+            if (frames != null && frames.Length > 0)
+            {
+                sr.sprite = frames[Mathf.FloorToInt(elapsed * 16f) % frames.Length];
+            }
+            else
+            {
+                sr.sprite = GetOrCreateShockwaveRingSprite();
+            }
+            yield return null;
+        }
+
+        PlayGemBurst(toPos, tint, 8);
+        Destroy(obj);
+    }
+
+    private Sprite[] GetOrLoadDragonFireballFrames()
+    {
+        if (cachedDragonFireballFrames != null && cachedDragonFireballFrames.Length > 0)
+        {
+            return cachedDragonFireballFrames;
+        }
+
+        Sprite[] preSliced = Resources.LoadAll<Sprite>("VFX/DragonFireball");
+        if (preSliced != null && preSliced.Length >= 3)
+        {
+            System.Array.Sort(preSliced, (a, b) => a.rect.x.CompareTo(b.rect.x));
+            cachedDragonFireballFrames = preSliced;
+            return cachedDragonFireballFrames;
+        }
+
+        Texture2D tex = Resources.Load<Texture2D>("VFX/DragonFireball");
+        if (tex == null) return null;
+
+        tex.filterMode = FilterMode.Point;
+        const int frameCount = 3;
+        int frameW = tex.width / frameCount;
+        int frameH = tex.height;
+        if (frameW <= 0 || frameH <= 0) return null;
+
+        Sprite[] sliced = new Sprite[frameCount];
+        for (int i = 0; i < frameCount; i++)
+        {
+            sliced[i] = Sprite.Create(
+                tex,
+                new Rect(i * frameW, 0f, frameW, frameH),
+                new Vector2(0.5f, 0.5f),
+                40f);
+            sliced[i].name = $"DragonFireball_Runtime_{i}";
+        }
+        cachedDragonFireballFrames = sliced;
+        return cachedDragonFireballFrames;
     }
 
     public void TriggerCameraShake(float duration = 0.22f, float magnitude = 0.12f)

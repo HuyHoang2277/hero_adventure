@@ -437,6 +437,80 @@ public class BaseCharacter : MonoBehaviour
         if (animator != null) animator.SetBool(animParam, false);
     }
 
+    /// <summary>
+    /// Rồng Đỏ đứng tại chỗ khè lửa tầm xa (animation Breath + luồng 3 cầu lửa DragonFireball lao sang mục tiêu).
+    /// </summary>
+    public IEnumerator PerformDragonBreathSkillSequence(
+        BaseCharacter target,
+        float damageMultiplier,
+        string skillTitle,
+        Color burstColor,
+        float shieldPierceRatio = 0f,
+        float shieldBreakBonusRatio = 0.25f,
+        float shieldBreakWeakenRatio = 0.25f)
+    {
+        if (target == null || target.IsDead()) yield break;
+
+        bool isCrit;
+        float rawDamage = CalculateDamage(out isCrit) * damageMultiplier;
+        string animParam = HasAnimatorParameter(GameConstants.AnimParams.IsSkillAttacking)
+            ? GameConstants.AnimParams.IsSkillAttacking
+            : GameConstants.AnimParams.IsCritAttacking;
+
+        if (!string.IsNullOrEmpty(skillTitle))
+        {
+            ObserverManager<EventID>.PostEvent(EventID.OnShowDamagePopup, new DamagePopupData
+            {
+                Position = transform.position + Vector3.up * 1.12f,
+                PopupType = FloatingPopupType.Skill,
+                CustomText = skillTitle
+            });
+        }
+
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.PlayAttackCritSwing();
+        }
+
+        if (animator != null) animator.SetBool(animParam, true);
+        yield return null;
+
+        AnimatorStateInfo stateInfo = animator != null
+            ? (animator.IsInTransition(0) ? animator.GetNextAnimatorStateInfo(0) : animator.GetCurrentAnimatorStateInfo(0))
+            : default;
+        float animLength = Mathf.Max(0.60f, stateInfo.length);
+
+        float windupDelay = Mathf.Min(0.22f, animLength * 0.32f);
+        yield return new WaitForSeconds(windupDelay);
+
+        if (CombatVFXManager.Instance != null)
+        {
+            yield return StartCoroutine(CombatVFXManager.Instance.PlayDragonFireballVolleyRoutine(
+                transform.position,
+                target.transform.position,
+                0.30f));
+        }
+        else
+        {
+            yield return new WaitForSeconds(0.30f);
+        }
+
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.PlayAttackHit();
+        }
+
+        CombatVFXManager.Instance?.PlaySkillBurst(target.transform.position, burstColor);
+        CombatVFXManager.Instance?.TriggerHitStop(0.068f);
+        CombatVFXManager.Instance?.TriggerHaptic(60);
+
+        target.TakeDamage(rawDamage, true, this, shieldPierceRatio, shieldBreakBonusRatio, shieldBreakWeakenRatio);
+
+        float remainAnim = Mathf.Max(0.06f, animLength - windupDelay - 0.44f);
+        yield return new WaitForSeconds(remainAnim);
+        if (animator != null) animator.SetBool(animParam, false);
+    }
+
     public IEnumerator PerformWhirlwindSkillSequence(
         List<BaseCharacter> targets,
         float damageMultiplier,

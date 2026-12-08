@@ -681,9 +681,28 @@ public static class CombatSimulator
                             skillDmgMult = Math.Max(cfg.BossSkillDamageMultiplier, 1.80f);
                             break;
                         case BossSkillArchetype.DragonInferno:
-                            skillPierce = Math.Min(0.75f, enemySunder + 0.20f);
-                            skillDmgMult = Math.Max(cfg.BossSkillDamageMultiplier + 0.15f, 1.90f);
+                        {
+                            // Ch.3 Boss Rồng Đỏ: Phun lửa 1.65x (xuyên 15% Khiên) + đốt 3 Ngọc Cháy 2T -> nổ chữ thập '+' (5% MaxHP/bom, trần 12% MaxHP, buff gọn có trần)
+                            skillPierce = Math.Min(0.75f, enemySunder + 0.15f);
+                            skillDmgMult = Math.Min(cfg.BossSkillDamageMultiplier, 1.65f);
+                            float totalBurn = 0f;
+                            float burnCap = Math.Max(10f, target.MaxHp * 0.12f);
+                            int critAdded = 0, shdAdded = 0, hpAdded = 0, mpAdded = 0;
+                            for (int b = 0; b < 3; b++)
+                            {
+                                if (rng.NextDouble() < 0.35)
+                                {
+                                    float bd = Math.Min(burnCap - totalBurn, Math.Max(5f, target.MaxHp * 0.05f));
+                                    if (bd > 0f) { totalBurn += bd; target.TakeDamage(bd, rng, skillCaster, 0.15f, 0f, 0f); }
+                                    int gRoll = rng.Next(6);
+                                    if ((gRoll == 0 || gRoll == 4) && critAdded < 12) { int a = Math.Min(6, 12 - critAdded); skillCaster.AddBuff(0, a, 15f, 60f); critAdded += a; }
+                                    else if ((gRoll == 2 || gRoll == 5) && shdAdded < 10) { int a = Math.Min(5, 10 - shdAdded); skillCaster.AddShield(skillCaster.MaxHp * (a * 0.01f)); shdAdded += a; }
+                                    else if (gRoll == 1 && hpAdded < 6) { int a = Math.Min(3, 6 - hpAdded); skillCaster.Heal(skillCaster.MaxHp * (a * 0.01f)); hpAdded += a; }
+                                    else if (gRoll == 3 && mpAdded < 15) { int a = Math.Min(10, 15 - mpAdded); skillCaster.Mana = Math.Min(100f, skillCaster.Mana + a); mpAdded += a; }
+                                }
+                            }
                             break;
+                        }
                         case BossSkillArchetype.DemonKingDominion:
                             skillCaster.AddShield(skillCaster.MaxHp * cfg.BossSkillShieldPercent);
                             target.Mana = Math.Max(0f, target.Mana - 30f);
